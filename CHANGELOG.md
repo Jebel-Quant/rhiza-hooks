@@ -5,6 +5,39 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.0.0] - 2026-12-05
+
+### New Features
+- [**breaking**] Remove four hooks the v1.4 task runner made obsolete (#441)
+- Add check-template-lock-ref hook (#443) (#444)
+- Add check-rhiza-task-config hook (#442) (#445)
+
+### Bug Fixes
+- Trigger check-template-lock-ref on the lock only (#446)
+
+### Documentation
+- Refresh CLAUDE.md for the v1.14.1 sync (#432) (#434)
+- Stop quoting the rhiza-task pin in pyproject.toml's [tool.rhiza-task] comment (#439) (#440)
+
+### Maintenance
+- Chore(deps)(deps): bump step-security/harden-runner (#420)
+- Chore(deps-dev)(deps-dev): bump types-pyyaml (#423)
+- Chore(deps-dev)(deps-dev): bump hypothesis (#422)
+- Chore(deps)(deps): bump the github-actions group with 9 updates (#421)
+- Chore(deps)(deps): bump the github-actions group with 7 updates (#425)
+- Chore(deps-dev)(deps-dev): bump types-pyyaml (#424)
+- Chore(deps)(deps): bump the python-dependencies group with 2 updates (#426)
+- Update rhiza to v1.13.0 (#428)
+- Chore(deps)(deps): bump step-security/harden-runner (#427)
+- Update rhiza to v1.14.0 (#429)
+- Chore(deps-dev)(deps-dev): bump types-pyyaml (#430)
+- Update rhiza to v1.14.1 (#431)
+- Guard CLAUDE.md pins and managed-file list against sync drift (#433) (#435)
+- Update rhiza to v1.14.2 (#436)
+- Update rhiza to v1.14.3 (#437)
+- Update rhiza to v1.15.0 (#438)
+- Update rhiza to v1.15.1 (#447)
+
 ## [1.3.2] - 2026-11-02
 
 ### Bug Fixes

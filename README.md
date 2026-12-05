@@ -19,13 +19,15 @@ Add to your `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/Jebel-Quant/rhiza-hooks
-    rev: v1.3.2  # Use the latest release
+    rev: v2.0.0  # Use the latest release
     hooks:
       # Migrated from rhiza
       - id: check-rhiza-workflow-names
       - id: update-readme-help
       # Additional utility hooks
       - id: check-rhiza-config
+      - id: check-template-lock-ref
+      - id: check-rhiza-task-config
       - id: check-python-version-consistency
       - id: check-rust-version-consistency
       - id: check-go-version-consistency
@@ -135,8 +137,6 @@ The hook compares the ref exactly and the template repository case-insensitively
 
 It triggers on the lock only. `/rhiza:update` commits the `ref:` bump before the sync rewrites the lock, so a `template.yml` trigger would block that first commit. A hand bump that is never synced still fails in CI and `make fmt`, which run hooks over every file.
 
-> **Unreleased.** The release the Quick Start pins doesn't ship this hook yet, so it is left out of the snippet above. Add it once your `rev:` points at a release that includes it; until then pre-commit fails with `No hook with id`.
-
 **Usage:**
 
 ```yaml
@@ -161,8 +161,6 @@ ERROR: pyproject.toml: [tool.rhiza-task] coverage-fail-undr is not a rhiza-task 
 The known settings are a fixed list taken from rhiza-task's `Config` dataclass, so the hook runs offline.
 
 **Triggers on:** `pyproject.toml`, `Cargo.toml`, `rhiza.toml`
-
-> **Unreleased.** The release the Quick Start pins doesn't ship this hook yet, so it is left out of the snippet above. Add it once your `rev:` points at a release that includes it.
 
 **Usage:**
 
