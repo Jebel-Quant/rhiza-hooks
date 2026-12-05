@@ -150,10 +150,11 @@ exempt_files = ["test_rhiza_packaging.py"]
 [tool.rhiza-task]
 # Settings for the task runner that replaced the synced make layer in rhiza v1.4.0.
 # `.rhiza/rhiza.mk` and the ten fragments under `.rhiza/make.d/` are gone; the root
-# Makefile is a 71-line template-owned shim whose catch-all rule forwards every target to
+# Makefile is a short template-owned shim whose catch-all rule forwards every target to
 # the pinned CLI, so each target CLAUDE.md and the README document still works. Its
-# `RHIZA_TASK ?= rhiza-task@1.7.0` pin travels with the sync and is not edited here. This
-# table is unaffected: settings were never in the Makefile.
+# `RHIZA_TASK ?=` pin travels with the sync and is not edited here -- read the version
+# there, not from this comment, which would go stale on every sync. This table is
+# unaffected: settings were never in the Makefile.
 #
 # Read as layer 3 of rhiza-task's resolution order (defaults -> .rhiza/.env ->
 # pyproject.toml -> RHIZA_* environment). There is no `.rhiza/.env` here -- the template
@@ -180,8 +181,11 @@ typechecker = "both"
 
 # The conformance checks CLAUDE.md's "The rhiza checks are a dependency, not a directory"
 # section describes, still provisioned on the fly, so there is nothing to add to
-# [dependency-groups]. The CLI's own default is v0.2.0, behind this pin, so leaving the
-# key unset would *downgrade* the checks -- the drift the pin exists to prevent.
+# [dependency-groups]. The CLI's own default was once v0.2.0, behind this pin, so leaving
+# the key unset would have *downgraded* the checks -- the drift the pin exists to prevent.
+# Recent CLIs default to the same v0.7.0 as a git ref, so today the key's remaining effect
+# is the git-ref-to-wheel swap below; keep it so a CLI default lagging this repo's floor
+# can never downgrade the checks again.
 #
 # At least 0.6.0 is required by this repo's dynamic [project].version, not merely
 # available: 0.6.0 is the first release whose test_pyproject accepts a version derived
@@ -193,9 +197,11 @@ typechecker = "both"
 # This also swaps the git ref this repo used for the released wheel on PyPI, which is
 # what the rest of the fleet pins. Same code at the same tag, resolved without a clone.
 #
-# All four overrides in this table were re-checked against the rhiza-task 1.7.0 defaults
-# (coverage_fail_under 90, typechecker "ty", mkdocs_extra_packages without `.`,
-# pytest_rhiza at the v0.2.0 git ref) and each still differs from them.
+# All four overrides in this table were re-checked against the CLI defaults at the
+# Makefile's pin (coverage_fail_under 90, typechecker "ty", mkdocs_extra_packages without
+# `.`, pytest_rhiza at the v0.7.0 git ref) and each still differs from them. Re-check
+# after a sync moves the pin: run `uvx rhiza-task@<pin> print <setting>` from a directory
+# with no pyproject.toml to see the bare default.
 pytest-rhiza = "pytest-rhiza==0.7.0"
 
 # The old root Makefile carried
