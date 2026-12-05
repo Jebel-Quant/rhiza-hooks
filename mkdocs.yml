@@ -17,6 +17,7 @@ nav:
       - check_managed_files: api-reference/check_managed_files.md
       - check_python_version: api-reference/check_python_version.md
       - check_rhiza_config: api-reference/check_rhiza_config.md
+      - check_rhiza_task_config: api-reference/check_rhiza_task_config.md
       - check_rust_version: api-reference/check_rust_version.md
       - check_template_lock_ref: api-reference/check_template_lock_ref.md
       - check_test_layout: api-reference/check_test_layout.md

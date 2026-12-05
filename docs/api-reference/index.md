@@ -9,6 +9,7 @@
 | [`check_managed_files`](check_managed_files.md) | `check-managed-files` | Refuse edits to files listed in `.rhiza/template.lock`, which the next sync overwrites |
 | [`check_python_version`](check_python_version.md) | `check-python-version-consistency` | Assert Python version is consistent across project files |
 | [`check_rhiza_config`](check_rhiza_config.md) | `check-rhiza-config` | Validate `.rhiza/template.yml` |
+| [`check_rhiza_task_config`](check_rhiza_task_config.md) | `check-rhiza-task-config` | Reject unknown or table-valued rhiza-task settings, which the CLI silently ignores |
 | [`check_rust_version`](check_rust_version.md) | `check-rust-version-consistency` | Assert the pinned Rust toolchain is not older than the declared MSRV |
 | [`check_template_lock_ref`](check_template_lock_ref.md) | `check-template-lock-ref` | Assert `.rhiza/template.yml` and `.rhiza/template.lock` name the same template release |
 | [`check_test_layout`](check_test_layout.md) | `check-test-layout` | Assert tests mirror sources 1:1, by module and by `Test*` class, in both directions |

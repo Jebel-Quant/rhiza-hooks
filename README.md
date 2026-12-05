@@ -49,6 +49,7 @@ pre-commit install
 | `update-readme-help` | `Makefile` | ✅ rewrites `README.md` between markers | `1` if `README.md` was changed, else `0` (never fails when `make help` is unavailable) |
 | `check-rhiza-config` | `.rhiza/template.yml` | ❌ validates only | `1` if invalid, else `0` |
 | `check-template-lock-ref` | `.rhiza/template.yml`, `.rhiza/template.lock` | ❌ validates only | `1` if the ref or repository disagree, else `0` |
+| `check-rhiza-task-config` | `pyproject.toml`, `Cargo.toml`, `rhiza.toml` | ❌ validates only | `1` on an unknown or table-valued rhiza-task setting, else `0` |
 | `check-python-version-consistency` | `.python-version`, `pyproject.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-rust-version-consistency` | `rust-toolchain`, `rust-toolchain.toml`, `Cargo.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-go-version-consistency` | `.go-version`, `go.mod` | ❌ validates only | `1` on mismatch, else `0` |
@@ -144,6 +145,33 @@ The hook compares the ref exactly and the template repository case-insensitively
 
 - `pins ref vX but .rhiza/template.lock was synced at vY`: run `/rhiza:update` or `rhiza sync` to bring the files in line with the pointer, or put `ref:` back to the synced value.
 - A repo with no `.rhiza/template.lock` has never been synced and passes. Missing, malformed or ref-less files also pass; `check-rhiza-config` reports those.
+
+#### `check-rhiza-task-config`
+
+Rejects rhiza-task settings the CLI would silently ignore. rhiza-task drops any key it doesn't recognise, so a typo like `coverage-fail-undr = 100` leaves `coverage-fail-under` at its default of 90. CI stays green and the config file looks right. It also drops keys whose value is a table.
+
+The hook checks `[tool.rhiza-task]` in `pyproject.toml` and `Cargo.toml`, plus `rhiza.toml` (its `[tool.rhiza-task]` table, otherwise its top-level keys). It matches keys the way the CLI does: `-` and `_` are interchangeable. For an unknown key it suggests the closest real setting:
+
+```text
+ERROR: pyproject.toml: [tool.rhiza-task] coverage-fail-undr is not a rhiza-task setting (did you mean coverage-fail-under?)
+```
+
+The known settings are a fixed list taken from rhiza-task's `Config` dataclass, so the hook runs offline.
+
+**Triggers on:** `pyproject.toml`, `Cargo.toml`, `rhiza.toml`
+
+> **Unreleased.** The release the Quick Start pins doesn't ship this hook yet, so it is left out of the snippet above. Add it once your `rev:` points at a release that includes it.
+
+**Usage:**
+
+```yaml
+- id: check-rhiza-task-config
+  # args: [--allow, some-new-setting]  # for a setting newer than the hook's list
+```
+
+**Troubleshooting:**
+
+- A real setting reported as unknown means your rhiza-task is newer than this hook's list. Pass `--allow <key>` (repeatable) until a rhiza-hooks release catches up.
 
 #### `check-python-version-consistency`
 

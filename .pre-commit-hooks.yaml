@@ -40,6 +40,16 @@
   files: ^\.rhiza/template\.(yml|lock)$
   pass_filenames: false
 
+# Offline: the known settings are a static list, so a commit never waits on a download.
+# rhiza-task reads [tool.rhiza-task] from pyproject.toml and Cargo.toml, and rhiza.toml.
+- id: check-rhiza-task-config
+  name: Check rhiza-task settings are ones the CLI reads
+  description: Rejects unknown or table-valued keys in rhiza-task's settings, which the CLI silently ignores (so a typo falls back to the default)
+  entry: check-rhiza-task-config
+  language: python
+  files: (^pyproject\.toml$|^Cargo\.toml$|^rhiza\.toml$)
+  pass_filenames: false
+
 - id: check-python-version-consistency
   name: Check Python version consistency
   description: Ensures Python version is consistent across .python-version and pyproject.toml
