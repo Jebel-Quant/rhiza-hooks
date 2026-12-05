@@ -141,7 +141,7 @@ repos:
         name: Check template.yml and template.lock name one release
         entry: scripts/run_hook.sh check-template-lock-ref
         language: script
-        files: ^\.rhiza/template\.(yml|lock)$
+        files: ^\.rhiza/template\.lock$
         pass_filenames: false
 
       - id: check-rhiza-task-config

@@ -100,6 +100,18 @@ def test_every_hook_declares_the_documented_fields() -> None:
             assert field in hook, f"{hook.get('id', '<unknown>')}: missing required field {field!r}"
 
 
+def test_template_lock_ref_does_not_trigger_on_template_yml() -> None:
+    """A ref-only commit must not run check-template-lock-ref.
+
+    ``/rhiza:update`` commits the ``ref:`` bump before the sync rewrites the lock, so for
+    that one commit the two files disagree by design. A ``template.yml`` trigger blocked it
+    (found by the v1.15.1 update right after the hook shipped). The lock is the trigger.
+    """
+    hook = next(h for h in _manifest() if h["id"] == "check-template-lock-ref")
+    assert re.search(hook["files"], ".rhiza/template.lock")
+    assert not re.search(hook["files"], ".rhiza/template.yml")
+
+
 # ---------------------------------------------------------------------------
 # End-to-end through pre-commit (issues #184, #295)
 # ---------------------------------------------------------------------------
