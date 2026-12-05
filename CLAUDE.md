@@ -5,9 +5,16 @@ Guidance for Claude Code (and human contributors) working in this repository.
 ## What is this repo?
 
 `rhiza-hooks` provides the **pre-commit hooks** used by Rhiza-managed projects —
-most notably `check_template_bundles`, which validates a project's
-`.rhiza/template.yml` against the bundles published by the template repository.
-Its own development infrastructure is synced from Rhiza.
+`check-rhiza-config`, `check-managed-files`, the version-consistency checks and the
+rest listed in `.pre-commit-hooks.yaml`. Its own development infrastructure is synced
+from Rhiza.
+
+Four hooks were removed once the v1.4 task runner made them dead weight:
+`check-makefile-targets` and `check-workflow-make-targets` (the shim's `%:` catch-all
+defines every name, so both could only ever pass), `check-bumpversion-config` (pytest-rhiza's
+`test_pyproject` enforces discoverability, and its `.rhiza/.cfg.toml` case targeted a file
+the template deleted at v1.3.0), and `check-template-bundles` (disabled in every
+template bundle since rhiza #660; `rhiza sync` rejects unknown bundles itself).
 
 ## Rhiza-managed files — do NOT edit directly
 
@@ -300,11 +307,10 @@ unchanged. It just no longer *contains* anything.
   same way, with an empty recipe so the catch-all does not mistake the path for a task
   name. Nothing else needs installing first — `make <anything>` works on a bare checkout.
 - **`make <typo>` is forwarded, not caught.** The CLI's "unknown task" error is the
-  backstop, so a mistyped target fails there rather than at make. This is also why
-  `check-makefile-targets` and `check-workflow-make-targets` stand down on a makefile
-  carrying a catch-all: the literal target list is `help`, `FORCE` and `Makefile`, so
-  comparing anything against it reports every real task as missing. Both hooks detect
-  the `%:` rule and say nothing rather than block the commit.
+  backstop, so a mistyped target fails there rather than at make. It is also why
+  `check-makefile-targets` and `check-workflow-make-targets` were removed: against a
+  makefile carrying a catch-all, the literal target list is `help`, `FORCE` and
+  `Makefile`, so both hooks could only stand down and say nothing.
 
 ## The rhiza checks are a dependency, not a directory
 
@@ -373,13 +379,6 @@ opposed to make targets — go in a `rhiza_task.tasks` entry point. Nothing goes
 shim in `Makefile` itself: the file is synced, so the next `/rhiza:update` overwrites
 whatever was appended to it.
 
-There is no `local.mk` in this repo today, but both `check-makefile-targets` and
-`check-workflow-make-targets` trigger on one if it appears: their `files:` patterns match
-any `*.mk`, not just the retired `.rhiza/*.mk` layer, because the second hook collects
-targets from the root `Makefile` *plus its includes* and a target removed from an included
-fragment has to re-run it. `tests/meta/test_pre_commit_manifest.py::test_makefile_hooks_trigger_on_every_include_location`
-holds that.
-
 ## Local-dev gotcha: template-remote tags in your local tag namespace
 
 If you add a git remote for the template repo (e.g. `git remote add rhiza
@@ -432,7 +431,7 @@ git add src/rhiza_hooks/_your_new_module.py
 
 CI never hits this: it checks out a commit, where nothing is untracked by
 definition. It bites during a local refactor that extracts a helper module — see
-#324/#326, where the split of `check_bumpversion_config.py` hit it. The test now
+#324/#326, where the split of `check_bumpversion_config.py` (since removed) hit it. The test now
 detects the combination and names the untracked files in its failure message, so
 you should not have to rediscover this; the section stays as the explanation of
 *why* staging is what fixes it.

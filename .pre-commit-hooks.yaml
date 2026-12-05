@@ -30,17 +30,6 @@
   files: ^\.rhiza/template\.yml$
   types: [yaml]
 
-- id: check-makefile-targets
-  name: Check Makefile targets
-  description: Ensures required Makefile targets exist
-  entry: check-makefile-targets
-  language: python
-  # Any `.mk`, not `.rhiza/*.mk`: since rhiza v1.4.0 the synced make layer is gone and
-  # repo-specific targets live in `local.mk`, so a pattern naming only the old location
-  # would stop matching the one makefile fragment a modern rhiza repo actually has.
-  files: (^Makefile$|\.mk$)
-  types: [makefile]
-
 - id: check-python-version-consistency
   name: Check Python version consistency
   description: Ensures Python version is consistent across .python-version and pyproject.toml
@@ -66,23 +55,7 @@
   files: (^\.go-version$|^go\.mod$)
   pass_filenames: false
 
-- id: check-bumpversion-config
-  name: Check bump-my-version config is discoverable
-  description: Ensures a bumpversion section exists where bump-my-version searches, and agrees with pyproject.toml
-  entry: check-bumpversion-config
-  files: (^pyproject\.toml$|^\.bumpversion\.(toml|cfg)$|^setup\.cfg$|^\.rhiza/\.cfg\.toml$)
-  language: python
-  pass_filenames: false
-
-- id: check-template-bundles
-  name: Check template bundles configuration
-  description: Validates templates against remote template-bundles.yml from template repository
-  entry: check-template-bundles
-  language: python
-  files: ^\.rhiza/template\.yml$
-  types: [yaml]
-
-##@ Template-ownership and CI-consistency hooks
+##@ Template-ownership and consistency hooks
 
 # No `files:` pattern: any staged file may be a template-owned one, and
 # pass_filenames hands this hook exactly the staged paths to test.
@@ -91,21 +64,6 @@
   description: Refuses edits to files listed in .rhiza/template.lock, which the next sync overwrites
   entry: check-managed-files
   language: python
-
-- id: check-workflow-make-targets
-  name: Check make targets invoked by CI exist
-  # Quoted for the `uses:` colon, and narrowed deliberately: only the inline shell steps
-  # of a CI file are read, so a job that delegates to a reusable workflow contributes
-  # nothing. --require-invocations turns that silence into a failure where it is unexpected.
-  description: "Ensures every make target invoked by an inline CI shell step is defined in the Makefile or its includes; a reusable workflow (`uses:`) is not followed"
-  entry: check-workflow-make-targets
-  language: python
-  # The makefile half is any `.mk`, not `.rhiza/*.mk`. Targets are collected from the root
-  # Makefile plus its includes transitively, so a removal in an included fragment must
-  # re-run the check -- and since rhiza v1.4.0 that fragment is `local.mk`, not the deleted
-  # `.rhiza/rhiza.mk`/`.rhiza/make.d/*.mk` layer the old pattern named.
-  files: (^\.github/workflows/.*\.ya?ml$|^\.gitlab-ci\.yml$|^Makefile$|\.mk$)
-  pass_filenames: false
 
 - id: check-license-metadata
   name: Check license metadata is coherent

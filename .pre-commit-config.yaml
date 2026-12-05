@@ -137,13 +137,6 @@ repos:
         files: ^\.rhiza/template\.yml$
         types: [yaml]
 
-      - id: check-makefile-targets
-        name: Check Makefile targets
-        entry: scripts/run_hook.sh check-makefile-targets
-        language: script
-        files: (^Makefile$|^\.rhiza/.*\.mk$)
-        types: [makefile]
-
       - id: check-python-version-consistency
         name: Check Python version consistency
         entry: scripts/run_hook.sh check-python-version-consistency
@@ -166,24 +159,7 @@ repos:
         files: (^\.go-version$|^go\.mod$)
         pass_filenames: false
 
-      - id: check-bumpversion-config
-        name: Check bump-my-version config is discoverable
-        entry: scripts/run_hook.sh check-bumpversion-config
-        language: script
-        files: (^pyproject\.toml$|^\.bumpversion\.(toml|cfg)$|^setup\.cfg$|^\.rhiza/\.cfg\.toml$)
-        pass_filenames: false
-
-      - id: check-template-bundles
-        name: Check template bundles configuration
-        # --offline skips the network fetch so commits work offline and are not
-        # coupled to the template repo's availability; drop it to validate the
-        # configured templates against the remote template-bundles.yml.
-        entry: scripts/run_hook.sh check-template-bundles --offline
-        language: script
-        files: ^\.rhiza/template\.yml$
-        types: [yaml]
-
-      # Template-ownership and CI-consistency hooks
+      # Template-ownership and consistency hooks
       # No `files:` pattern: any staged file may be a template-owned one, and
       # pass_filenames hands the hook exactly the staged paths to test. Bypass a
       # deliberate sync commit with `SKIP=check-managed-files git commit`.
@@ -191,13 +167,6 @@ repos:
         name: Check no template-owned file is modified
         entry: scripts/run_hook.sh check-managed-files
         language: script
-
-      - id: check-workflow-make-targets
-        name: Check make targets invoked by CI exist
-        entry: scripts/run_hook.sh check-workflow-make-targets
-        language: script
-        files: (^\.github/workflows/.*\.ya?ml$|^\.gitlab-ci\.yml$|^Makefile$|^\.rhiza/.*\.mk$)
-        pass_filenames: false
 
       - id: check-license-metadata
         name: Check license metadata is coherent

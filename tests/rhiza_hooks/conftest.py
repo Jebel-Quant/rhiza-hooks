@@ -9,26 +9,12 @@ the real repository (so a hook can be run against this project's own files) and
 from __future__ import annotations
 
 from pathlib import Path
-from textwrap import dedent
 from typing import TYPE_CHECKING
 
 import pytest
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-
-@pytest.fixture
-def temp_bundles_file(tmp_path: Path):
-    """Create a temporary bundles file."""
-
-    def _create(content: str) -> Path:
-        """Write the dedented content to a template-bundles.yml and return its path."""
-        bundles_file = tmp_path / "template-bundles.yml"
-        bundles_file.write_text(dedent(content))
-        return bundles_file
-
-    return _create
 
 
 @pytest.fixture
