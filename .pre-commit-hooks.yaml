@@ -30,14 +30,17 @@
   files: ^\.rhiza/template\.yml$
   types: [yaml]
 
-# Offline: compares two local files. pass_filenames is false because the check is about
-# the pair, so a commit touching only one of them must still read both.
+# Offline: compares two local files. Triggers on the lock alone, not on template.yml:
+# /rhiza:update commits the ref bump first and rewrites the lock only in the following
+# sync commit, so a template.yml trigger would block the update's own first commit. A hand
+# bump that is never synced still fails wherever the hooks run with --all-files (CI,
+# `make fmt`), because pass_filenames is false and the lock always exists there.
 - id: check-template-lock-ref
   name: Check template.yml and template.lock name one release
   description: Fails when .rhiza/template.yml's ref or repository disagrees with .rhiza/template.lock, i.e. a hand bump that was never synced
   entry: check-template-lock-ref
   language: python
-  files: ^\.rhiza/template\.(yml|lock)$
+  files: ^\.rhiza/template\.lock$
   pass_filenames: false
 
 # Offline: the known settings are a static list, so a commit never waits on a download.

@@ -48,7 +48,7 @@ pre-commit install
 | `check-rhiza-workflow-names` | `.github/workflows/rhiza_*.yml` | ✅ rewrites a wrong `name:` | `1` if any file was changed or has an error, else `0` |
 | `update-readme-help` | `Makefile` | ✅ rewrites `README.md` between markers | `1` if `README.md` was changed, else `0` (never fails when `make help` is unavailable) |
 | `check-rhiza-config` | `.rhiza/template.yml` | ❌ validates only | `1` if invalid, else `0` |
-| `check-template-lock-ref` | `.rhiza/template.yml`, `.rhiza/template.lock` | ❌ validates only | `1` if the ref or repository disagree, else `0` |
+| `check-template-lock-ref` | `.rhiza/template.lock` (reads both files) | ❌ validates only | `1` if the ref or repository disagree, else `0` |
 | `check-rhiza-task-config` | `pyproject.toml`, `Cargo.toml`, `rhiza.toml` | ❌ validates only | `1` on an unknown or table-valued rhiza-task setting, else `0` |
 | `check-python-version-consistency` | `.python-version`, `pyproject.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-rust-version-consistency` | `rust-toolchain`, `rust-toolchain.toml`, `Cargo.toml` | ❌ validates only | `1` on mismatch, else `0` |
@@ -127,11 +127,13 @@ here would break every repo on an older pin as soon as rhiza gained another laye
 
 #### `check-template-lock-ref`
 
-Checks that `.rhiza/template.yml` and `.rhiza/template.lock` name the same template release. `/rhiza:update` and `rhiza sync` rewrite both in one commit, so they only drift apart when someone bumps `ref:` by hand and never syncs. The repo then claims a template version it doesn't have: the README badge reads the pointer, while every managed file is still at the old release.
+Checks that `.rhiza/template.yml` and `.rhiza/template.lock` name the same template release. A completed update leaves both naming the same release, so they only drift apart when someone bumps `ref:` by hand and never syncs. The repo then claims a template version it doesn't have: the README badge reads the pointer, while every managed file is still at the old release.
 
 The hook compares the ref exactly and the template repository case-insensitively. The `repository`/`ref` aliases and the canonical `template-repository`/`template-branch` keys are both accepted. Profiles, templates, `exclude:` and the lock's `sha` are not compared.
 
-**Triggers on:** `.rhiza/template.yml`, `.rhiza/template.lock`
+**Triggers on:** `.rhiza/template.lock` (reads both files)
+
+It triggers on the lock only. `/rhiza:update` commits the `ref:` bump before the sync rewrites the lock, so a `template.yml` trigger would block that first commit. A hand bump that is never synced still fails in CI and `make fmt`, which run hooks over every file.
 
 > **Unreleased.** The release the Quick Start pins doesn't ship this hook yet, so it is left out of the snippet above. Add it once your `rev:` points at a release that includes it; until then pre-commit fails with `No hook with id`.
 

@@ -2,11 +2,17 @@
 """Check that ``.rhiza/template.yml`` and ``.rhiza/template.lock`` name the same release.
 
 ``template.yml`` says which template release a repo *should* be on; ``template.lock``
-records which one it was *actually* synced to. ``/rhiza:update`` and ``rhiza sync``
-rewrite both in the same commit, so a correct update never separates them. What does is
-a hand bump of ``ref:`` that is never followed by a sync: the repo then claims a template
-version it does not have — the README badge reads the pointer, while every managed file
-is still at the old release.
+records which one it was *actually* synced to. A correct update ends with both naming
+the same release. What leaves them apart is a hand bump of ``ref:`` that is never
+followed by a sync: the repo then claims a template version it does not have — the
+README badge reads the pointer, while every managed file is still at the old release.
+
+**Why the hook triggers on the lock only.** ``/rhiza:update`` commits the ``ref:`` bump
+on its own and rewrites the lock in the *next* commit (the sync refuses a dirty tree), so
+for one commit the two disagree by design. A ``template.yml`` trigger blocked exactly that
+commit. Keyed on the lock, a ref-only commit passes, the sync commit is checked, and an
+unsynced hand bump still fails wherever the hooks run over every file — CI and
+``make fmt`` — since the lock exists there and this hook reads both files regardless.
 
 Nothing else catches it: ``check-rhiza-config`` reads the pointer alone and
 ``check-managed-files`` the lock alone. This hook compares the two.
