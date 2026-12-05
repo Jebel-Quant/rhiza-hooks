@@ -100,8 +100,8 @@ def _fetch(url: str, *, what: str) -> bytes:
     """GET ``url``, skipping on a transport failure and failing on an HTTP error."""
     # The scheme is fixed by each caller's literal prefix, but the repository and ref come
     # from a file, so bandit sees a computed URL and cannot rule out `file:` or a custom
-    # scheme (B310). Re-assert it, as `rhiza_hooks._bundles_fetch` does for the same
-    # reason, which is what makes the suppressions below true rather than merely quiet.
+    # scheme (B310). Re-assert it, which is what makes the suppressions below true rather
+    # than merely quiet.
     # The sibling parity test needs no `noqa`: it builds its URL in the same function, so
     # ruff can see the literal prefix. Here the URL arrives as an argument and it cannot.
     assert urlparse(url).scheme == "https", f"refusing to fetch a non-https URL: {url}"

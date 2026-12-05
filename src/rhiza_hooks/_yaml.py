@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """Shared helper for loading a YAML file into a top-level mapping.
 
-Every rhiza-hooks entry point that reads a YAML config — the template-bundles
-loader (:mod:`rhiza_hooks._bundles_fetch`), the ``.rhiza/template.yml`` reader
-(:mod:`rhiza_hooks._bundles_config`), and the rhiza-config checker
-(:mod:`rhiza_hooks.check_rhiza_config`) — shares the same open →
-``yaml.safe_load`` → "is it a non-empty mapping?" sequence. Only the wording of
-their error messages differs. This module centralises that sequence and reports
-the failure mode as a small enum so each caller phrases its own message (or,
-like :func:`rhiza_hooks._bundles_config.get_config_data`, ignores the reason
-and simply treats any failure as "absent").
+Every rhiza-hooks module that reads a YAML config — the rhiza-config checker
+(:mod:`rhiza_hooks.check_rhiza_config`) and the template-lock reader
+(:mod:`rhiza_hooks._managed`) — shares the same open → ``yaml.safe_load`` →
+"is it a non-empty mapping?" sequence. Only the wording of their error messages
+differs. This module centralises that sequence and reports the failure mode as a
+small enum so each caller phrases its own message (or ignores the reason and
+simply treats any failure as "absent").
 """
 
 from __future__ import annotations

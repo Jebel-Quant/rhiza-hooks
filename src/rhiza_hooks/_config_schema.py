@@ -7,10 +7,9 @@ owns the canonical key sets (:data:`REQUIRED_KEYS`, :data:`OPTIONAL_KEYS`,
 their canonical names, and :func:`normalize_config`, which rewrites a raw mapping
 so every alias becomes its canonical key.
 
-Both the config validator (:mod:`rhiza_hooks.check_rhiza_config`) and the
-template-bundles reader (:mod:`rhiza_hooks._bundles_config`) import from here so
-the alias handling never drifts between them. The module is a leaf: it imports
-nothing from the rest of :mod:`rhiza_hooks`.
+The config validator (:mod:`rhiza_hooks.check_rhiza_config`) imports from here,
+so the key sets and alias handling live apart from the reporting logic. The module
+is a leaf: it imports nothing from the rest of :mod:`rhiza_hooks`.
 """
 
 from __future__ import annotations

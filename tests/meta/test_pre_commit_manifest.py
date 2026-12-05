@@ -100,25 +100,6 @@ def test_every_hook_declares_the_documented_fields() -> None:
             assert field in hook, f"{hook.get('id', '<unknown>')}: missing required field {field!r}"
 
 
-# Every location a rhiza-managed repo can keep makefile targets in. Up to rhiza v1.3.x the
-# synced layer was `.rhiza/rhiza.mk` plus `.rhiza/make.d/*.mk`; v1.4.0 deleted all of it and
-# repo-specific targets moved to `local.mk`. `check-workflow-make-targets` collects targets
-# from the root Makefile *plus its includes*, so a `files:` pattern naming only the retired
-# location means a target removed from `local.mk` never re-runs the check that would have
-# caught it. `check-makefile-targets` reports on the root Makefile alone, so a fragment
-# only ever triggers it; the pattern is kept in step so the two agree on what a makefile is.
-_MAKEFILE_TRIGGERS = ("Makefile", "local.mk", ".rhiza/rhiza.mk", ".rhiza/make.d/test.mk")
-
-
-@pytest.mark.parametrize("hook_id", ["check-makefile-targets", "check-workflow-make-targets"])
-def test_makefile_hooks_trigger_on_every_include_location(hook_id: str) -> None:
-    """The makefile hooks fire for `local.mk` as well as the retired `.rhiza/*.mk` layer."""
-    hook = next(h for h in _manifest() if h["id"] == hook_id)
-    pattern = hook["files"]
-    for path in _MAKEFILE_TRIGGERS:
-        assert re.search(pattern, path), f"{hook_id}: files pattern {pattern!r} does not match {path!r}"
-
-
 # ---------------------------------------------------------------------------
 # End-to-end through pre-commit (issues #184, #295)
 # ---------------------------------------------------------------------------
@@ -165,10 +146,8 @@ _ENV_FAILURE_MARKERS = (
 _REQUIRE_ENV = os.environ.get("RHIZA_REQUIRE_E2E")
 _UNDER_CI = os.environ.get("CI", "").lower() in {"1", "true"}
 
-# A repository that declares consistent versions for six of the published hooks.
-# Deliberately no `[project] version`: check-bumpversion-config only demands a
-# discoverable bumpversion config once a static version exists, so omitting it
-# keeps the fixture passing without a [tool.bumpversion] table.
+# A repository that declares consistent versions for the three version-consistency
+# hooks, plus a pyproject.toml for check-license-metadata to read.
 _FIXTURE_FILES = {
     ".python-version": "3.11\n",
     "pyproject.toml": '[project]\nname = "e2e"\nrequires-python = ">=3.11"\n',
@@ -179,8 +158,7 @@ _FIXTURE_FILES = {
 }
 
 # The hooks whose `files:` patterns the fixture matches, and which must therefore
-# run and pass. The rest match nothing and are reported as Skipped — including
-# check-template-bundles, which is what keeps this test off the network.
+# run and pass. The rest match nothing and are reported as Skipped.
 #
 # check-managed-files declares no `files:` at all, so it runs on every fixture file
 # and passes because the fixture has no .rhiza/template.lock: nothing is owned
@@ -190,7 +168,6 @@ _EXPECTED_TO_RUN = frozenset(
         "check-python-version-consistency",
         "check-rust-version-consistency",
         "check-go-version-consistency",
-        "check-bumpversion-config",
         "check-managed-files",
         "check-license-metadata",
     }
@@ -259,7 +236,7 @@ def _pre_commit_command() -> list[str] | None:
 #
 # Two exception types, because the package uses both import styles and they fail
 # differently: ``from rhiza_hooks._x import y`` raises ModuleNotFoundError, while
-# ``from rhiza_hooks import _x`` (as check_template_bundles does) raises ImportError.
+# ``from rhiza_hooks import _x`` raises ImportError.
 _MISSING_PACKAGE_MODULE_RE = re.compile(
     r"ModuleNotFoundError: No module named '(?P<dotted>rhiza_hooks[\w.]*)'"
     r"|ImportError: cannot import name '(?P<name>\w+)' from 'rhiza_hooks'"

@@ -100,8 +100,8 @@ def _fetch_template_config(repository: str, ref: str) -> dict[str, Any]:
     url = f"https://raw.githubusercontent.com/{repository}/{ref}/.pre-commit-config.yaml"
     # The scheme is fixed by the literal prefix above, but `repository` and `ref` are read
     # from a file, so bandit sees a computed URL and cannot rule out `file:` or a custom
-    # scheme (B310). Re-assert it, as `rhiza_hooks._bundles_fetch` does for the same reason,
-    # which is what makes the suppression below true rather than merely quiet.
+    # scheme (B310). Re-assert it, which is what makes the suppression below true rather
+    # than merely quiet.
     assert urlparse(url).scheme == "https", f"refusing to fetch a non-https URL: {url}"
     try:
         with urllib.request.urlopen(url, timeout=_FETCH_TIMEOUT_SECONDS) as response:  # nosec B310

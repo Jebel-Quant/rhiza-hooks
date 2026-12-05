@@ -43,7 +43,7 @@ contributor's Mac would be invisible without the walk below.
 are excluded deliberately: they write ASCII fixtures into ``tmp_path`` and read them
 back through the same default, so the two cancel out, and holding ~100 fixture writes
 to the rule would obscure the calls that actually matter. A test that *does* care about
-encoding or line endings says so explicitly (see ``write_bytes`` in ``test__makefile.py``
+encoding or line endings says so explicitly (see ``write_bytes`` in ``test_check_go_version.py``
 and the two byte-level tests named above).
 
 Binary mode is exempt from both rules — ``open(p, "rb")`` has no encoding to name and

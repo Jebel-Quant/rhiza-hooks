@@ -26,15 +26,11 @@ repos:
       - id: update-readme-help
       # Additional utility hooks
       - id: check-rhiza-config
-      - id: check-makefile-targets
       - id: check-python-version-consistency
       - id: check-rust-version-consistency
       - id: check-go-version-consistency
-      - id: check-bumpversion-config
-      - id: check-template-bundles
-      # Template-ownership and CI-consistency hooks
+      # Template-ownership and consistency hooks
       - id: check-managed-files
-      - id: check-workflow-make-targets
       - id: check-license-metadata
       - id: check-test-layout
 ```
@@ -52,14 +48,10 @@ pre-commit install
 | `check-rhiza-workflow-names` | `.github/workflows/rhiza_*.yml` | ✅ rewrites a wrong `name:` | `1` if any file was changed or has an error, else `0` |
 | `update-readme-help` | `Makefile` | ✅ rewrites `README.md` between markers | `1` if `README.md` was changed, else `0` (never fails when `make help` is unavailable) |
 | `check-rhiza-config` | `.rhiza/template.yml` | ❌ validates only | `1` if invalid, else `0` |
-| `check-makefile-targets` | `Makefile`, any `*.mk` | ❌ warns only | `0` by default (warn-only); `1` on missing targets **only** with `--strict` |
 | `check-python-version-consistency` | `.python-version`, `pyproject.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-rust-version-consistency` | `rust-toolchain`, `rust-toolchain.toml`, `Cargo.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-go-version-consistency` | `.go-version`, `go.mod` | ❌ validates only | `1` on mismatch, else `0` |
-| `check-bumpversion-config` | `pyproject.toml`, `.bumpversion.toml`, `.bumpversion.cfg`, `setup.cfg`, `.rhiza/.cfg.toml` | ❌ validates only | `1` if no discoverable config or a drifted `current_version`, else `0` |
-| `check-template-bundles` | `.rhiza/template.yml` | ❌ validates only (network) | `1` on validation failure, else `0`; `0` when `--offline` |
 | `check-managed-files` | every staged file | ❌ validates only | `1` if a template-owned file is being modified, else `0` |
-| `check-workflow-make-targets` | `.github/workflows/*.yml`, `.gitlab-ci.yml`, `Makefile`, any `*.mk` | ❌ validates only | `1` if CI invokes an undefined target, or nothing was inspected with `--require-invocations`; else `0` |
 | `check-license-metadata` | `pyproject.toml` | ❌ validates only | `1` if both licence forms are declared, else `0` |
 | `check-test-layout` | any `*.py` | ❌ validates only | `1` if a source module or class has no mirrored test (or vice versa), else `0` |
 
@@ -130,56 +122,6 @@ here would break every repo on an older pin as soon as rhiza gained another laye
 
 - Validate that `.rhiza/template.yml` contains `template-repository` and `template-branch`, plus at least one of `include`, `templates`, or `profiles`.
 - If you see unknown-key errors, compare your keys to the documented schema and remove unsupported entries.
-
-#### `check-makefile-targets`
-
-Checks that your Makefile contains recommended targets for rhiza-based projects:
-
-- `install` - Install dependencies
-- `test` - Run tests
-- `fmt` - Format code
-- `help` - Show available targets
-
-By default, this hook only warns about missing targets. Use `--strict` to fail on missing targets.
-
-**Only the root `Makefile` is held to the set.** The hook triggers on any `*.mk` so that a
-change to an included fragment (`local.mk` since rhiza v1.4.0, `.rhiza/make.d/*.mk` before it)
-re-runs it, but the recommended-target comparison is applied to the file named `Makefile`
-alone — a fragment on its own reports nothing.
-
-**A catch-all rule satisfies all of them.** A Makefile containing
-
-```make
-%: FORCE
-	@uvx rhiza-task $@
-```
-
-can build any name, so nothing is reported missing even though only `help` has a rule of its own. This is the shape rhiza v1.4.0 introduced — the root Makefile became a `rhiza-task` shim — and without the rule the hook reported `fmt`, `install` and `test` missing on a Makefile where all three work. A *suffix* rule (`%.o: %.c`) matches only names ending in `.o` and does not count.
-
-The expected set can be customised:
-
-- `--target NAME` (repeatable) **replaces** the default set with exactly the targets you list.
-- `--extend-target NAME` (repeatable) **adds** to the active set (defaults, or whatever `--target` selected).
-
-**Usage:**
-
-```yaml
-- id: check-makefile-targets
-  args: [--strict]  # Optional: fail if targets are missing
-
-# Require a custom set instead of the defaults:
-- id: check-makefile-targets
-  args: [--target, build, --target, lint]
-
-# Keep the defaults and also require `deploy`:
-- id: check-makefile-targets
-  args: [--extend-target, deploy]
-```
-
-**Troubleshooting:**
-
-- Default mode is warn-only, so missing targets do not fail commits unless you pass `--strict`.
-- If a required target is intentionally different, use `--target`/`--extend-target` to align checks with your Makefile.
 
 #### `check-python-version-consistency`
 
@@ -256,70 +198,7 @@ A leading `go` prefix is stripped before comparison, so `go1.22.5` and `1.22.5` 
 - If `.go-version` and `toolchain` disagree, decide which one is authoritative — CI (`actions/setup-go`) reads the former while local `go build` obeys the latter, so a skew builds different code in the two places.
 - The hook reads only `go.mod`; `go.work` directives in a multi-module workspace are not compared.
 
-#### `check-bumpversion-config`
-
-Ensures `bump-my-version` can actually find this project's version configuration.
-
-`bump-my-version` reads its config from a fixed set of filenames — `.bumpversion.toml`, `pyproject.toml`, `.bumpversion.cfg`, `setup.cfg` — and nothing else. When it finds none it does **not** fail: it falls back to `git describe` and reports the last reachable tag as the current version. Release tooling then computes bump candidates from that number rather than the project's own, which can offer a version that has already been published.
-
-The hook enforces two relationships for any project with a static `[project].version`:
-
-1. A bumpversion section exists in one of the searched files.
-2. If that section declares `current_version`, it equals `[project].version` — a stale value bumps from the wrong number and then fails to match the file it is meant to rewrite.
-
-The motivating case is rhiza-specific: rhiza syncs a fully-formed `[tool.bumpversion]` block into `.rhiza/.cfg.toml`, which is not a searched filename and so never takes effect. When the hook finds that file and no discoverable config, it names it directly rather than just reporting an absence. See [jebel-quant/rhiza#1453](https://github.com/Jebel-Quant/rhiza/issues/1453).
-
-Projects with no `pyproject.toml`, or with `dynamic = ["version"]`, are out of scope and pass — their version does not live in a file `bump-my-version` would rewrite. Declaring `current_version` is optional: with a `[tool.bumpversion]` table present in `pyproject.toml`, `bump-my-version` reads and rewrites PEP 621 `[project].version` natively, so omitting it keeps a single source of truth.
-
-**Triggers on:** Changes to `pyproject.toml`, `.bumpversion.toml`, `.bumpversion.cfg`, `setup.cfg` or `.rhiza/.cfg.toml`
-
-**Usage:**
-
-```yaml
-- id: check-bumpversion-config
-```
-
-**Troubleshooting:**
-
-- "no bumpversion config was found" means releases are computing versions from git tags. Add a `[tool.bumpversion]` table to `pyproject.toml`; it needs no other keys.
-- If the error names `.rhiza/.cfg.toml`, that block is inert — it is synced from the template but never read. Do not edit it; add the table to `pyproject.toml` instead.
-- A `current_version` mismatch usually means a bump was reverted or hand-edited. Reconcile the two values before releasing.
-
-#### `check-template-bundles`
-
-Validates templates specified in `.rhiza/template.yml` against the `template-bundles.yml` file from the template repository. This hook:
-
-- Fetches `template-bundles.yml` from the remote template repository specified in your config
-- Ensures all templates listed in your `.rhiza/template.yml` exist in the remote bundles
-- Validates bundle structure (each bundle has `description` and `files`)
-- Checks that bundle dependencies are valid
-
-**Triggers on:** Changes to `.rhiza/template.yml`
-
-This hook reaches the network on every run. Transient failures are retried with a short linear backoff, and each failed attempt is logged so CI failures are diagnosable. The retry count and per-request timeout are configurable, and `--offline` skips the remote fetch entirely (the hook then passes without validating), which is useful for offline commits.
-
-**Options:**
-
-| Flag | Default | Effect |
-| --- | --- | --- |
-| `--offline` | off | Skip the remote fetch and pass without validating |
-| `--retries N` | `1` | Retries after the first attempt on transient network errors (`0` disables retrying) |
-| `--timeout S` | `10.0` | Per-request network timeout, in seconds |
-
-**Usage:**
-
-```yaml
-- id: check-template-bundles
-  # args: [--offline]              # Optional: skip the network fetch and pass
-  # args: [--retries, "3", --timeout, "20"]  # Optional: tune flaky-network behaviour
-```
-
-**Troubleshooting:**
-
-- This hook normally fetches `template-bundles.yml` from the configured template repository and retries on transient network errors; raise `--retries`/`--timeout` if your network is slow or flaky, and read the per-attempt log lines to see what failed.
-- Use `--offline` when committing without network access; it skips the fetch and exits successfully without remote validation.
-
-### Template-ownership and CI-consistency Hooks
+### Template-ownership and consistency hooks
 
 #### `check-managed-files`
 
@@ -349,59 +228,6 @@ The check is path-based: `template.lock` records paths, not content hashes. A re
 - To change a managed file, change it upstream in the template repository, cut a release, bump `ref:` in `.rhiza/template.yml` and re-sync.
 - To take permanent local ownership of one, add it to `exclude:` in `.rhiza/template.yml`. That is the durable fix; `--allow` is not.
 - A `rhiza sync` commit legitimately rewrites managed files wholesale. Bypass the hook for it with `SKIP=check-managed-files git commit ...`.
-
-#### `check-workflow-make-targets`
-
-Checks that every `make` target your CI invokes is actually defined. Targets are collected from the root `Makefile` plus everything it `include`s, transitively, with globs expanded (rhiza's own layout is `Makefile` → `local.mk`, and was `Makefile` → `.rhiza/rhiza.mk` → `.rhiza/make.d/*.mk` before v1.4.0). Invocations are read from the shell snippets of every CI definition: `run:` in GitHub workflows, `script:`/`before_script:`/`after_script:` in `.gitlab-ci.yml`.
-
-**A catch-all rule (`%:`) silences the comparison**, and honestly so: with one in the Makefile every name resolves, so an invocation of a target that does not exist stops being distinguishable from one that does — make itself cannot tell either. The run says so rather than implying it checked:
-
-```text
-inspected 2 CI file(s), found 1 resolvable `make` target invocation(s); a catch-all rule (`%:`) defines every name, so none was compared
-```
-
-`check-makefile-targets` asserts that a few *recommended* targets exist; this hook checks the opposite direction — that the targets actually invoked are defined — which is what catches a removal or a rename. The template has produced exactly that failure: `make validate` existed up to rhiza v1.1.3 and was removed by v1.2.1.
-
-**Triggers on:** `.github/workflows/*.yml`, `.gitlab-ci.yml`, `Makefile`, any `*.mk` — a target *removal* must re-run the check, not just a workflow edit, and the fragment it was removed from is `local.mk` on rhiza v1.4.0 and later
-
-Invocations are parsed out of the YAML rather than the raw text, so `name: make sure the cache is warm` is not mistaken for an invocation. An invocation whose target comes from a variable or matrix expression (`make ${{ matrix.task }}`) cannot be resolved and is skipped rather than reported — a false positive here would block every commit. A repo with no Makefile reports nothing.
-
-**Only inline shell steps are read.** A job that delegates to a reusable workflow —
-
-```yaml
-jobs:
-  ci:
-    uses: jebel-quant/rhiza/.github/workflows/rhiza_ci.yml@v1.5.1
-```
-
-— keeps every command in another repository, behind a pinned ref, where this hook cannot reach it. Such a repo has nothing for the check to compare, and it will pass while inspecting nothing.
-
-So every run reports what it worked from, on stderr:
-
-```text
-inspected 8 CI file(s), found 0 resolvable `make` target invocation(s)
-```
-
-pre-commit hides a passing hook's output unless you set `verbose: true` on it, which is why `--require-invocations` exists as well: it turns that zero into a failure, for a repo that believes it has inline invocations to check. It is opt-in because zero is the correct and permanent answer for a repo whose CI is entirely delegated — failing by default would report every such repo as broken.
-
-**Options:**
-
-| Flag | Default | Effect |
-| --- | --- | --- |
-| `--require-invocations` | off | Fail when the repo ships CI files but none of them invokes `make` |
-
-**Usage:**
-
-```yaml
-- id: check-workflow-make-targets
-  # args: [--require-invocations]   # Optional: refuse to pass without inspecting an invocation
-```
-
-**Troubleshooting:**
-
-- If a target genuinely exists but is reported missing, check that the file defining it is reachable through an `include` from the root `Makefile`, and that the include path is not itself variable-driven.
-- Prefer `make -j4 test` to `make -j test`: with a bare `-j` the following word is treated as the flag's value, so the target is not checked.
-- If `--require-invocations` fails on a repo you expected it to pass, read the summary line first: it separates "found no CI files" from "found CI files that invoke nothing". Only the second is what the flag reports.
 
 #### `check-license-metadata`
 
