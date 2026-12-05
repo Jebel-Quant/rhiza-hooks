@@ -10,6 +10,7 @@
 | [`check_python_version`](check_python_version.md) | `check-python-version-consistency` | Assert Python version is consistent across project files |
 | [`check_rhiza_config`](check_rhiza_config.md) | `check-rhiza-config` | Validate `.rhiza/template.yml` |
 | [`check_rust_version`](check_rust_version.md) | `check-rust-version-consistency` | Assert the pinned Rust toolchain is not older than the declared MSRV |
+| [`check_template_lock_ref`](check_template_lock_ref.md) | `check-template-lock-ref` | Assert `.rhiza/template.yml` and `.rhiza/template.lock` name the same template release |
 | [`check_test_layout`](check_test_layout.md) | `check-test-layout` | Assert tests mirror sources 1:1, by module and by `Test*` class, in both directions |
 | [`check_workflow_names`](check_workflow_names.md) | `check-rhiza-workflow-names` | Enforce `(RHIZA)` prefix on GitHub Actions workflow names |
 | [`update_readme_help`](update_readme_help.md) | `update-readme-help` | Embed `make help` output into `README.md` |

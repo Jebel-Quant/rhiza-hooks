@@ -48,6 +48,7 @@ pre-commit install
 | `check-rhiza-workflow-names` | `.github/workflows/rhiza_*.yml` | ✅ rewrites a wrong `name:` | `1` if any file was changed or has an error, else `0` |
 | `update-readme-help` | `Makefile` | ✅ rewrites `README.md` between markers | `1` if `README.md` was changed, else `0` (never fails when `make help` is unavailable) |
 | `check-rhiza-config` | `.rhiza/template.yml` | ❌ validates only | `1` if invalid, else `0` |
+| `check-template-lock-ref` | `.rhiza/template.yml`, `.rhiza/template.lock` | ❌ validates only | `1` if the ref or repository disagree, else `0` |
 | `check-python-version-consistency` | `.python-version`, `pyproject.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-rust-version-consistency` | `rust-toolchain`, `rust-toolchain.toml`, `Cargo.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-go-version-consistency` | `.go-version`, `go.mod` | ❌ validates only | `1` on mismatch, else `0` |
@@ -122,6 +123,27 @@ here would break every repo on an older pin as soon as rhiza gained another laye
 
 - Validate that `.rhiza/template.yml` contains `template-repository` and `template-branch`, plus at least one of `include`, `templates`, or `profiles`.
 - If you see unknown-key errors, compare your keys to the documented schema and remove unsupported entries.
+
+#### `check-template-lock-ref`
+
+Checks that `.rhiza/template.yml` and `.rhiza/template.lock` name the same template release. `/rhiza:update` and `rhiza sync` rewrite both in one commit, so they only drift apart when someone bumps `ref:` by hand and never syncs. The repo then claims a template version it doesn't have: the README badge reads the pointer, while every managed file is still at the old release.
+
+The hook compares the ref exactly and the template repository case-insensitively. The `repository`/`ref` aliases and the canonical `template-repository`/`template-branch` keys are both accepted. Profiles, templates, `exclude:` and the lock's `sha` are not compared.
+
+**Triggers on:** `.rhiza/template.yml`, `.rhiza/template.lock`
+
+> **Unreleased.** The release the Quick Start pins doesn't ship this hook yet, so it is left out of the snippet above. Add it once your `rev:` points at a release that includes it; until then pre-commit fails with `No hook with id`.
+
+**Usage:**
+
+```yaml
+- id: check-template-lock-ref
+```
+
+**Troubleshooting:**
+
+- `pins ref vX but .rhiza/template.lock was synced at vY`: run `/rhiza:update` or `rhiza sync` to bring the files in line with the pointer, or put `ref:` back to the synced value.
+- A repo with no `.rhiza/template.lock` has never been synced and passes. Missing, malformed or ref-less files also pass; `check-rhiza-config` reports those.
 
 #### `check-python-version-consistency`
 

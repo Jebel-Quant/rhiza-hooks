@@ -137,6 +137,13 @@ repos:
         files: ^\.rhiza/template\.yml$
         types: [yaml]
 
+      - id: check-template-lock-ref
+        name: Check template.yml and template.lock name one release
+        entry: scripts/run_hook.sh check-template-lock-ref
+        language: script
+        files: ^\.rhiza/template\.(yml|lock)$
+        pass_filenames: false
+
       - id: check-python-version-consistency
         name: Check Python version consistency
         entry: scripts/run_hook.sh check-python-version-consistency

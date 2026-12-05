@@ -30,6 +30,16 @@
   files: ^\.rhiza/template\.yml$
   types: [yaml]
 
+# Offline: compares two local files. pass_filenames is false because the check is about
+# the pair, so a commit touching only one of them must still read both.
+- id: check-template-lock-ref
+  name: Check template.yml and template.lock name one release
+  description: Fails when .rhiza/template.yml's ref or repository disagrees with .rhiza/template.lock, i.e. a hand bump that was never synced
+  entry: check-template-lock-ref
+  language: python
+  files: ^\.rhiza/template\.(yml|lock)$
+  pass_filenames: false
+
 - id: check-python-version-consistency
   name: Check Python version consistency
   description: Ensures Python version is consistent across .python-version and pyproject.toml
