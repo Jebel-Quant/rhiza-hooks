@@ -94,6 +94,12 @@ def test_every_file_is_reported(tmp_path: Path) -> None:
     assert [e.split(":")[0] for e in errors] == ["pyproject.toml", "Cargo.toml", "rhiza.toml"]
 
 
+def test_bandit_version_is_known(tmp_path: Path) -> None:
+    """rhiza-task 1.15.0's ``bandit-version`` passes without ``--allow`` (#449)."""
+    _write(tmp_path, "pyproject.toml", '[tool.rhiza-task]\nbandit-version = "1.8.6"\n')
+    assert crt.check_rhiza_task_config(tmp_path) == []
+
+
 def test_allow_accepts_a_newer_setting(tmp_path: Path) -> None:
     """``--allow`` lets a key the static list does not know yet through, in either spelling."""
     _write(tmp_path, "pyproject.toml", "[tool.rhiza-task]\nnew-setting = 1\n")
