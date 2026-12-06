@@ -21,9 +21,12 @@ both, at commit time, before any task has run.
   top-level keys, mirroring the CLI's ``_from_rhiza_toml``.
 
 **The known settings are a static list**, :data:`KNOWN_SETTINGS`, so the hook stays
-offline. A setting newer than the list can be let through with ``--allow KEY``, and
-``tests/meta/test_rhiza_task_settings_parity.py`` fails when the list falls behind the
-rhiza-task version this repo pins.
+offline. It covers both the rhiza-task this repo pins and the newest one released: rhiza
+can move its pin as soon as a release is out, and a consumer setting a key the new CLI
+reads must not be blocked by a template-owned hook it cannot edit. A setting newer than
+the list can be let through with ``--allow KEY``, and
+``tests/meta/test_rhiza_task_settings_parity.py`` fails when the list falls behind either
+version.
 
 Keys are compared the way the CLI compares them: ``-`` becomes ``_``, nothing else.
 
@@ -43,8 +46,9 @@ from typing import Any
 from rhiza_hooks._repo import find_repo_root
 from rhiza_hooks._toml import load_toml
 
-# ``dataclasses.fields(rhiza_task.config.Config)`` at rhiza-task 1.14.0, minus ``root``
-# (the CLI sets it itself and never reads it from a file).
+# ``dataclasses.fields(rhiza_task.config.Config)`` minus ``root`` (the CLI sets it itself
+# and never reads it from a file), across the pinned rhiza-task (1.14.0) and the newest
+# release (1.15.0, which added ``bandit_version``).
 KNOWN_SETTINGS = frozenset(
     {
         "source_folder",
@@ -61,6 +65,7 @@ KNOWN_SETTINGS = frozenset(
         "typechecker",
         "ty_version",
         "mypy_version",
+        "bandit_version",
         "license_fail_on",
         "license_ignore_packages",
         "deptry_ignore",
