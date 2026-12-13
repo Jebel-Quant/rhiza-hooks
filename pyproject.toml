@@ -143,7 +143,10 @@ exempt_dirs = ["meta"]
 # check reads it as an orphan looking for src/rhiza_packaging.py. It is a synced,
 # template-owned file: deleting it would be undone by the next sync, and excluding it in
 # .rhiza/template.yml would drop a real invariant, so exempt it here instead.
-exempt_files = ["test_rhiza_packaging.py"]
+# tests/test_rhiza_imports.py arrived the same way with the v1.15.2 sync: it imports every
+# module of the package one by one (the `test-minimal` task runs it with only the core
+# dependencies installed), so it too mirrors no single src/ module.
+exempt_files = ["test_rhiza_packaging.py", "test_rhiza_imports.py"]
 
 [tool.rhiza-task]
 # Settings for the task runner that replaced the synced make layer in rhiza v1.4.0.
