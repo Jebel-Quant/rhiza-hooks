@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.0.1] - 2026-12-20
+
+### Bug Fixes
+- Accept rhiza-task 1.15.0's bandit_version in check-rhiza-task-config (#449) (#450)
+- *(check-rhiza-task-config)* Accept extra_source_folders from rhiza-task 1.17.0 (#456)
+
+### Maintenance
+- Chore(deps-dev)(deps-dev): bump hypothesis (#451)
+- Update rhiza to v1.15.2 (#452)
+- Chore(deps-dev)(deps-dev): bump types-pyyaml (#454)
+- Chore(deps-dev)(deps-dev): bump hypothesis (#453)
+- Update rhiza to v1.15.3 (#455)
+
 ## [2.0.0] - 2026-12-05
 
 ### New Features
