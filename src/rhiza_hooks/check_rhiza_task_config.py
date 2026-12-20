@@ -47,11 +47,12 @@ from rhiza_hooks._repo import find_repo_root
 from rhiza_hooks._toml import load_toml
 
 # ``dataclasses.fields(rhiza_task.config.Config)`` minus ``root`` (the CLI sets it itself
-# and never reads it from a file), across the pinned rhiza-task (1.14.0) and the newest
-# release (1.15.0, which added ``bandit_version``).
+# and never reads it from a file), across the pinned rhiza-task (1.16.0) and the newest
+# release (1.17.0, which added ``extra_source_folders``).
 KNOWN_SETTINGS = frozenset(
     {
         "source_folder",
+        "extra_source_folders",
         "tests_folder",
         "docs_folder",
         "marimo_folder",
