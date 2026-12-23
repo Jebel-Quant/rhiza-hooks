@@ -49,7 +49,7 @@ prose ("left this list at v1.4.0") never trip it; the test also requires each pi
 value to appear somewhere in the prose, so updating the comment alone is not enough.
 This snapshot went stale after six syncs in a row before the test existed (#433).
 
-<!-- rhiza-current: ref=v1.15.4 rhiza-task=1.17.1 pytest-rhiza=0.7.0 -->
+<!-- rhiza-current: ref=v1.17.0 rhiza-task=1.17.1 pytest-rhiza=0.7.0 -->
 
 The authoritative, machine-generated list is the `files:` block of
 [`.rhiza/template.lock`](.rhiza/template.lock), refreshed on every sync. Current
@@ -102,7 +102,7 @@ layer](#the-task-runner-replaced-the-make-layer).)
 >
 > **The bump has since happened**: #373 synced to `v1.5.1`, which carried the same
 > deletion, so the forward-port was the no-op it was designed to be. The SBOM section has
-> survived every sync since, up to and including `v1.15.4`
+> survived every sync since, up to and including `v1.17.0`
 > (`grep -c 'SBOM Retrieval' SECURITY.md` → 2). That is a run of data points for
 > `strategy: merge` and none at all for the `exclude:` route above — still verify that
 > actually bites before relying on it. Keep re-running the grep after each sync.
@@ -117,7 +117,7 @@ rather than synced into the repo.
 
 ### `.github/`
 - Workflows: `rhiza_benchmark.yml`, `rhiza_book.yml`, `rhiza_ci.yml`,
-  `rhiza_codeql.yml`, `rhiza_conda_recipe.yml`, `rhiza_marimo.yml`,
+  `rhiza_codeql.yml`, `rhiza_marimo.yml`,
   `rhiza_release.yml`, `rhiza_scorecard.yml`, `rhiza_sync.yml`, `rhiza_weekly.yml`
   (`rhiza_mutation.yml` and `rhiza_fuzzing.yml` are absent because the template
   retired both; the `exclude:` entries that used to keep them out were pruned in #375)
@@ -131,7 +131,7 @@ sync](#excluded-from-sync). `DISCUSSION_TEMPLATE/` and `ISSUE_TEMPLATE/` were ex
 too until #374; the template stopped shipping them, so nothing restores them now.)
 
 > This snapshot reflects the files synced at the pinned `ref:` (currently
-> `v1.15.4`); the `files:` block of `.rhiza/template.lock` is the authoritative
+> `v1.17.0`); the `files:` block of `.rhiza/template.lock` is the authoritative
 > list, and it *is* what is on disk. The excluded paths are not in it — the
 > lock records them under its own top-level `exclude:` key instead — so a path's
 > absence from `files:` does not by itself mean the template never offered it.
@@ -140,17 +140,14 @@ too until #374; the template stopped shipping them, so nothing restores them now
 ### `.rhiza/` (the sync engine — treat the whole directory as managed)
 - `semgrep.yml`
 - `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`
-- `scripts/conda_recipe.py`, `scripts/release_publish.py` — stdlib-only Python the
-  release workflows run, not build machinery: `release_publish.py` holds the fail-closed
-  publisher guards `rhiza_release.yml` calls before publishing, and `conda_recipe.py`
-  generates and verifies a conda-forge recipe for a published release (from
-  `rhiza_release.yml`'s `conda` job and the hand-dispatched `rhiza_conda_recipe.yml`).
-- `scripts/grayskull-requirements.txt` — the hash-locked grayskull install those same two
-  conda jobs use (`pip install --require-hashes`); arrived with the `v1.15.4` sync.
+- `scripts/release_publish.py` — stdlib-only Python the release workflow runs, not build
+  machinery: it holds the fail-closed publisher guards `rhiza_release.yml` calls before
+  publishing. (Two conda-forge recipe files sat beside it until the `v1.17.0` sync, when
+  the template made conda support opt-in through its `github-conda` bundle.)
 - **Owned by you:** `.rhiza/template.yml` (and `.rhiza/template.lock`, which the
   tool regenerates).
 
-That is the whole directory — eight files, six of them managed, three of those under
+That is the whole directory — six files, four of them managed, one of those under
 `scripts/`. `ls -R .rhiza/` is the quickest way to check this section has not gone stale
 again.
 
@@ -202,7 +199,7 @@ force at the last sync kept its file out of `files:`. See #378.
 > of which exists anywhere in the template — and #378 pruned those.
 > **`.rhiza/template.lock` lags by design**: it records the `exclude:` list as it stood at
 > the last sync, so it disagrees with `template.yml` for as long as a hand edit sits there
-> unsynced. The two agree today — both name the same two paths, as of the `v1.15.4`
+> unsynced. The two agree today — both name the same two paths, as of the `v1.17.0`
 > sync — but that is timing, not an invariant. `template.yml` is the
 > authority, which is why the parity test reads it and the remote rather than the lock.
 
@@ -285,8 +282,8 @@ unchanged. It just no longer *contains* anything.
 
 **Consequences worth knowing before you go looking for something:**
 
-- **`.rhiza/` holds no build machinery at all** — the files listed above; its three
-  `scripts/` files are release-workflow helpers, not make or task definitions. If a
+- **`.rhiza/` holds no build machinery at all** — the files listed above; its one
+  `scripts/` file is a release-workflow helper, not a make or task definition. If a
   document tells you to read `rhiza.mk` or a `make.d/*.mk` fragment, that document is
   stale (this one was; see #361).
 - **Settings live in `[tool.rhiza-task]` in `pyproject.toml`.** Resolution order is
