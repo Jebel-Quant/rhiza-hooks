@@ -26,7 +26,7 @@ description = "Pre-commit hooks for rhiza projects"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 authors = [
     { name = "Harry Campion" },
     { name = "Thomas Schmelzer" }
@@ -45,7 +45,6 @@ classifiers = [
     # from this file, and the upstream rhiza_ci.yml reusable workflow tests every
     # listed version across ubuntu/macos/windows. Keep them in sync with what is
     # actually supported — adding/removing one changes CI coverage automatically.
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -116,7 +115,7 @@ types = [
 ]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 files = ["src"]
 strict = true
 

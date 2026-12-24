@@ -1,6 +1,6 @@
 # 🪝 Rhiza Hooks
 
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://github.com/jebel-quant/rhiza-hooks)
+[![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://github.com/jebel-quant/rhiza-hooks)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![CodeFactor](https://www.codefactor.io/repository/github/jebel-quant/rhiza-hooks/badge/main)](https://www.codefactor.io/repository/github/jebel-quant/rhiza-hooks/overview/main)
@@ -186,7 +186,7 @@ Ensures Python version is consistent between `.python-version` and `pyproject.to
 **Troubleshooting:**
 
 - Keep `.python-version` aligned with `project.requires-python` in `pyproject.toml`.
-- If ranges are used (for example `>=3.11`), ensure the `.python-version` value satisfies that range exactly.
+- If ranges are used (for example `>=3.12`), ensure the `.python-version` value satisfies that range exactly.
 
 #### `check-rust-version-consistency`
 
@@ -366,7 +366,7 @@ reason = "Tests are grouped by behaviour; per-module coverage is enforced by a 1
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.12+
 - [uv](https://github.com/astral-sh/uv) (recommended) or pip
 
 ### Setup
