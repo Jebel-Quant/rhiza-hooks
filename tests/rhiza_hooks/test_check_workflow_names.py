@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import json
 import subprocess  # nosec B404
 import sys
+import tempfile
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+import yaml
+from hypothesis import given
+from hypothesis import strategies as st
 
 from rhiza_hooks.check_workflow_names import _replace_name_lines, _run, check_file, main
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
 
 def test_correct_prefix_returns_true(tmp_path: Path) -> None:
@@ -222,6 +227,46 @@ def test_block_scalar_name_running_to_end_of_file_is_collapsed(tmp_path: Path) -
     assert workflow.read_text() == 'name: "(RHIZA) MY WORKFLOW"\n'
 
 
+@pytest.mark.parametrize(
+    ("original", "expected_name", "expected_text"),
+    [
+        ("name: 'Build \"fast\"'\n", '(RHIZA) BUILD "FAST"', 'name: "(RHIZA) BUILD \\"FAST\\""\n'),
+        ("name: 'a\\d'\n", "(RHIZA) A\\D", 'name: "(RHIZA) A\\\\D"\n'),
+        ("name: build\n  and test\n", "(RHIZA) BUILD AND TEST", 'name: "(RHIZA) BUILD AND TEST"\n'),
+        ('name: "build\n  and test"\n', "(RHIZA) BUILD AND TEST", 'name: "(RHIZA) BUILD AND TEST"\n'),
+        ('"name": build\n', "(RHIZA) BUILD", '"name": "(RHIZA) BUILD"\n'),
+        ("name: build  # why\n\n", "(RHIZA) BUILD", 'name: "(RHIZA) BUILD"  # why\n\n'),
+    ],
+    ids=["double-quotes", "backslash", "multi-line-plain", "multi-line-quoted", "quoted-key", "comment"],
+)
+def test_rewrite_yields_valid_yaml_and_converges(
+    tmp_path: Path, original: str, expected_name: str, expected_text: str
+) -> None:
+    """Odd but valid ``name`` spellings are rewritten correctly, and a second run passes (#465)."""
+    workflow = tmp_path / "workflow.yml"
+    workflow.write_text(original + "env:\n  A: b\n", encoding="utf-8")
+
+    assert check_file(str(workflow)) is False
+
+    content = workflow.read_text(encoding="utf-8")
+    assert content == expected_text + "env:\n  A: b\n"
+    assert yaml.safe_load(content) == {"name": expected_name, "env": {"A": "b"}}
+    assert check_file(str(workflow)) is True
+
+
+@given(st.text(st.characters(categories=["L", "N", "P", "S", "Zs"]), min_size=1))
+def test_property_any_name_converges(name: str) -> None:
+    """Whatever the name contains, one rewrite gives valid YAML that the next run accepts."""
+    with tempfile.TemporaryDirectory() as directory:
+        workflow = Path(directory) / "workflow.yml"
+        workflow.write_text(f"name: {json.dumps(name, ensure_ascii=False)}\nenv: {{A: b}}\n", encoding="utf-8")
+
+        check_file(str(workflow))
+
+        assert yaml.safe_load(workflow.read_text(encoding="utf-8"))["env"] == {"A": "b"}
+        assert check_file(str(workflow)) is True
+
+
 def test_name_with_special_characters(tmp_path: Path) -> None:
     """Name with special characters is handled correctly."""
     workflow = tmp_path / "workflow.yml"
@@ -279,7 +324,7 @@ def test_no_top_level_name_returns_lines_unchanged() -> None:
 
     Defensive path: ``_rewrite_workflow_name`` is normally only reached once a
     top-level name is known to exist, but the transformation must be a no-op
-    when the raw text has no ``name:`` at column 0 (e.g. a quoted key).
+    when the root mapping has no ``name`` key.
     """
     lines = ["on: push\n", "jobs:\n", "  build:\n", "    name: Nested\n"]
 
