@@ -22,6 +22,7 @@ These modules hold shared logic used by the hooks above. They have no `main()` e
 
 | Module | Purpose |
 |---|---|
+| [`_cli`](_cli.md) | Shared command-line plumbing: one error format and exit code for hooks that report a list of errors |
 | [`_config_schema`](_config_schema.md) | Canonical `.rhiza/template.yml` keys, aliases, and config normalization |
 | [`_managed`](_managed.md) | Resolve the template-owned paths — `.rhiza/template.lock`'s `files:` minus `template.yml`'s `exclude:` |
 | [`_repo`](_repo.md) | Shared helpers (e.g. locating the repository root) |

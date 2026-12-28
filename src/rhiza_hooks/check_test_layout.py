@@ -54,6 +54,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+from rhiza_hooks._cli import report_errors
 from rhiza_hooks._repo import find_repo_root
 from rhiza_hooks._toml import load_toml
 
@@ -280,23 +281,19 @@ def main(argv: list[str] | None = None) -> int:
     if not config.get("enforce", True):
         reason = str(config.get("reason", "")).strip()
         if not reason:
-            print(
-                "Test-layout check misconfigured: [tool.check_test_layout] enforce=false "
-                "requires a non-empty 'reason' documenting the intentional layout.",
-                file=sys.stderr,
+            return report_errors(
+                [
+                    "Test-layout check misconfigured: [tool.check_test_layout] enforce=false "
+                    "requires a non-empty 'reason' documenting the intentional layout."
+                ]
             )
-            return 1
         print(f"Test layout OK: parity not enforced by request — {reason}")
         return 0
 
-    errors = check(src, tests, config)
-    if errors:
-        print("Test-layout check failed:", file=sys.stderr)
-        for err in errors:
-            print(f"  ✗ {err}", file=sys.stderr)
-        return 1
-    print("Test layout OK: tests mirror sources 1:1")
-    return 0
+    exit_code = report_errors(check(src, tests, config))
+    if exit_code == 0:
+        print("Test layout OK: tests mirror sources 1:1")
+    return exit_code
 
 
 if __name__ == "__main__":

@@ -511,13 +511,13 @@ def test_main_valid_config(temp_config) -> None:
 
 
 def test_main_invalid_config(temp_config, capsys: pytest.CaptureFixture[str]) -> None:
-    """Main returns 1 for invalid config and prints the exact header + error lines."""
+    """Main returns 1 for invalid config and prints each error with its file."""
     config = temp_config("invalid")
     result = main([str(config)])
     assert result == 1
     captured = capsys.readouterr()
-    # Exact stderr pins the "{filename}:" header and the "  - {error}" line; stdout stays clean.
-    assert captured.err == f"{config}:\n  - Configuration must be a YAML mapping\n"
+    # Exact stderr pins the "ERROR: {filename}: {error}" line; stdout stays clean.
+    assert captured.err == f"ERROR: {config}: Configuration must be a YAML mapping\n"
     assert captured.out == ""
 
 

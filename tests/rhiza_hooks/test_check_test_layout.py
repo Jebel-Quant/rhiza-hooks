@@ -145,7 +145,9 @@ def test_main_reports_and_fails(tmp_path: Path, capsys: pytest.CaptureFixture[st
     _write(src / "foo.py", "x = 1\n")
     tests.mkdir()
     assert ctl.main(["--src", str(src), "--tests", str(tests)]) == 1
-    assert "check failed" in capsys.readouterr().err
+    captured = capsys.readouterr()
+    assert captured.err.startswith("ERROR: missing test file")
+    assert captured.out == ""
 
 
 def test_main_ignores_passed_filenames(tmp_path: Path) -> None:

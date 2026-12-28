@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from rhiza_hooks._cli import report_errors
 from rhiza_hooks._config_schema import KEY_ALIASES, REQUIRED_KEYS, VALID_KEYS, normalize_config
 from rhiza_hooks._yaml import YamlError, YamlFailure, load_yaml_mapping
 
@@ -229,17 +230,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    retval = 0
-    for filename in args.filenames:
-        filepath = Path(filename)
-        errors = validate_rhiza_config(filepath)
-        if errors:
-            print(f"{filename}:", file=sys.stderr)
-            for error in errors:
-                print(f"  - {error}", file=sys.stderr)
-            retval = 1
-
-    return retval
+    return report_errors(
+        f"{filename}: {error}" for filename in args.filenames for error in validate_rhiza_config(Path(filename))
+    )
 
 
 if __name__ == "__main__":

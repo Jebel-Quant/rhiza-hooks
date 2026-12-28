@@ -22,11 +22,11 @@ carry no version number, so they are accepted without comparison. A leading
 
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 from pathlib import Path
 
+from rhiza_hooks._cli import parse_ignored_filenames, report_errors
 from rhiza_hooks._repo import find_repo_root
 from rhiza_hooks._version import parse_version, same_version, version_at_least
 
@@ -209,23 +209,8 @@ def check_version_consistency(repo_root: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     """Main entry point for the hook."""
-    parser = argparse.ArgumentParser(description="Check Go version consistency")
-    parser.add_argument(
-        "filenames",
-        nargs="*",
-        help="Filenames (ignored, checks repo root)",
-    )
-    parser.parse_args(argv)  # validate/consume pre-commit's filename args; result unused
-
-    repo_root = find_repo_root()
-    errors = check_version_consistency(repo_root)
-
-    if errors:
-        for error in errors:
-            print(f"ERROR: {error}", file=sys.stderr)
-        return 1
-
-    return 0
+    parse_ignored_filenames("Check Go version consistency", argv)
+    return report_errors(check_version_consistency(find_repo_root()))
 
 
 if __name__ == "__main__":

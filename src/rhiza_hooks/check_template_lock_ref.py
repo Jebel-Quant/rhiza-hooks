@@ -36,6 +36,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from rhiza_hooks._cli import report_errors
 from rhiza_hooks._config_schema import normalize_config
 from rhiza_hooks._managed import CONFIG_PATH, LOCK_PATH
 from rhiza_hooks._repo import find_repo_root
@@ -112,12 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.parse_args(argv)
 
-    errors = check_template_lock_ref(find_repo_root())
-
-    for error in errors:
-        print(f"ERROR: {error}", file=sys.stderr)
-
-    return 1 if errors else 0
+    return report_errors(check_template_lock_ref(find_repo_root()))
 
 
 if __name__ == "__main__":
