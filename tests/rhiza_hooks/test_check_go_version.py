@@ -214,6 +214,19 @@ def test_go_version_file_blank_returns_none(tmp_path: Path) -> None:
     assert get_go_version_file(tmp_path) is None
 
 
+@pytest.mark.parametrize("text", ["# note\n1.22.5\n", "1.22.5\n# note\n", "  # was 1.20\n\ngo1.22.5\n"])
+def test_go_version_file_ignores_comment_lines(tmp_path: Path, text: str) -> None:
+    """Only the lines outside comments name the pin (#514)."""
+    _write(tmp_path, ".go-version", text)
+    assert get_go_version_file(tmp_path) == "1.22.5"
+
+
+def test_go_version_file_with_only_comments_returns_none(tmp_path: Path) -> None:
+    """A .go-version holding only comments declares no pin (#514)."""
+    _write(tmp_path, ".go-version", "# 1.22.5\n")
+    assert get_go_version_file(tmp_path) is None
+
+
 def test_go_version_file_unreadable_returns_none(tmp_path: Path) -> None:
     """An OSError on read (path is a directory) is treated as unspecified."""
     (tmp_path / ".go-version").mkdir()
@@ -278,6 +291,19 @@ def test_go_version_file_below_go_directive_is_reported(tmp_path: Path) -> None:
     _write(tmp_path, ".go-version", "1.21.0\n")
     assert check_version_consistency(tmp_path) == [
         "Go version mismatch: .go-version is 1.21.0, which is below the go.mod go directive 1.22"
+    ]
+
+
+def test_commented_go_version_file_is_still_compared(tmp_path: Path) -> None:
+    """A comment neither breaks a matching pin nor hides one that is too old (#514)."""
+    _write(tmp_path, "go.mod", "go 1.22\ntoolchain go1.22.5\n")
+    _write(tmp_path, ".go-version", "# note\n1.22.5\n")
+    assert check_version_consistency(tmp_path) == []
+
+    _write(tmp_path, "go.mod", "go 1.22\n")
+    _write(tmp_path, ".go-version", "# note\n1.20.1\n")
+    assert check_version_consistency(tmp_path) == [
+        "Go version mismatch: .go-version is 1.20.1, which is below the go.mod go directive 1.22"
     ]
 
 
