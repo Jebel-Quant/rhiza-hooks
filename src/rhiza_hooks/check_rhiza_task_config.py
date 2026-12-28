@@ -47,8 +47,8 @@ from rhiza_hooks._repo import find_repo_root
 from rhiza_hooks._toml import load_toml
 
 # ``dataclasses.fields(rhiza_task.config.Config)`` minus ``root`` (the CLI sets it itself
-# and never reads it from a file), across the pinned rhiza-task (1.16.0) and the newest
-# release (1.17.0, which added ``extra_source_folders``).
+# and never reads it from a file), across the rhiza-task pinned by ``RHIZA_TASK`` in the
+# Makefile and the newest release. The settings parity test checks it against both.
 KNOWN_SETTINGS = frozenset(
     {
         "source_folder",
