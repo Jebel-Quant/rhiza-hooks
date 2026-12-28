@@ -88,11 +88,11 @@ test = [
     "hypothesis>=6.170.14",
 ]
 # mypy, ruff, interrogate and pre-commit are deliberately absent: nothing resolves the
-# *tools* from the project environment. ruff and the hook suite run through uvx (`fmt` in
-# the root Makefile via prek, and .rhiza/make.d/quality.mk), mypy through
-# `uv run --with mypy` and interrogate through `uv run --with interrogate` in
-# .rhiza/make.d/test.mk — each provisions its own ephemeral environment. Declaring them
-# here only pinned a second, unused copy in uv.lock for renovate to bump.
+# *tools* from the project environment. The rhiza-task CLI provisions each one in its own
+# ephemeral environment: `fmt` runs ruff and the hook suite through `uvx prek`,
+# `typecheck` runs mypy through `uv run --with mypy`, and `docs-coverage` runs interrogate
+# through `uv run --with interrogate`. Declaring them here only pinned a second, unused
+# copy in uv.lock for renovate to bump.
 #
 # types-pyyaml is the exception and must stay, because it is not a tool: stubs are input
 # to the analysis, so they have to be present in the environment mypy *inspects*, not the
@@ -101,16 +101,16 @@ test = [
 # every module importing yaml. It passed locally anyway — `make install` syncs with
 # --inexact, which never prunes, so an already-installed copy lingered in .venv after it
 # left uv.lock. Clean checkouts (i.e. CI) had no such copy. Moving this to a
-# `--with types-pyyaml` in test.mk would suit the rule above better, but that file is
-# Rhiza-managed, so it needs an upstream change first.
+# `--with types-pyyaml` in the `typecheck` task would suit the rule above better, but that
+# task belongs to rhiza-task, so it needs an upstream change first.
 #
 # Named `types`, not `lint`, on purpose. Rhiza retired the `lint` group upstream
 # (jebel-quant/rhiza#1484): prek/uvx provision every linter, so the group had nothing
 # legitimate to hold, the shipped `test_lint_group_present` check is gone, and
 # .rhiza/CONTRIBUTING.md now states outright that no such group exists. Reusing the name
 # for a stubs-only group would read as that retired convention still being alive. The
-# name is otherwise inert — UV_SYNC_ARGS in .rhiza/make.d/python.mk is `--all-groups`,
-# so nothing selects this group by name.
+# name is otherwise inert — rhiza-task's `install` syncs with `--all-groups` (its
+# `uv-sync-args` default), so nothing selects this group by name.
 types = [
     "types-pyyaml>=6.0.12.20261030",
 ]
