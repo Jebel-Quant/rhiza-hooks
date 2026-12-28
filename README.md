@@ -108,8 +108,9 @@ Validates the `.rhiza/template.yml` configuration file to ensure:
 
 - All required keys are present (`template-repository`, `template-branch`)
 - At least one of `include` or `templates` (or alias `profiles`) is present
-- The `template-repository` is in the correct `owner/repo` format
+- The `template-repository` names a repository the sync can clone: `owner/repo`, a nested group such as `group/subgroup/repo`, a full URL, or a local path. An empty part or a space in a name or URL is an error
 - No unknown keys are present
+- No setting is given under both its alias and its canonical name, such as `ref` and `template-branch`
 - The `include` list (if present) is not empty
 - The `templates` list (or alias `profiles`, if present) is not empty
 - The `language` key (if present) is a non-empty string
