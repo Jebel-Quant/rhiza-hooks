@@ -220,6 +220,53 @@ def test_modified_non_ascii_managed_file_is_reported(git_repo):
     assert len(cmf.check_managed_files([path], git_repo, set())) == 1
 
 
+# ---------------------------------------------------------------------------
+# Deletions and renames, which pre-commit never passes to a hook (#486)
+# ---------------------------------------------------------------------------
+def test_deleted_managed_file_is_reported(git_repo):
+    """Deleting a managed file fails even when pre-commit passes no paths at all."""
+    _git(["rm", "Makefile"], git_repo)
+    errors = cmf.check_managed_files([], git_repo, set())
+    assert len(errors) == 1
+    assert errors[0].startswith("Makefile is owned by jebel-quant/rhiza")
+
+
+def test_untracked_but_kept_managed_file_is_reported(git_repo):
+    """``git rm --cached`` deletes the file from the commit while leaving it on disk."""
+    _git(["rm", "--cached", "Makefile"], git_repo)
+    assert (git_repo / "Makefile").exists()
+    assert len(cmf.check_managed_files([], git_repo, set())) == 1
+
+
+def test_renamed_managed_file_is_reported_under_its_old_name(git_repo):
+    """A rename arrives as the new path only, but it is the old one the template owns."""
+    _git(["mv", "Makefile", "Makefile.old"], git_repo)
+    errors = cmf.check_managed_files(["Makefile.old"], git_repo, set())
+    assert [e.split(" ", 1)[0] for e in errors] == ["Makefile"]
+
+
+def test_deleted_unmanaged_file_passes(git_repo):
+    """Deleting a file the project owns is nobody else's business."""
+    (git_repo / "notes.md").write_text("mine\n", encoding="utf-8")
+    _git(["add", "-A"], git_repo)
+    _git(["-c", "commit.gpgsign=false", "commit", "-m", "add notes"], git_repo)
+    _git(["rm", "notes.md"], git_repo)
+    assert cmf.check_managed_files([], git_repo, set()) == []
+
+
+def test_deletion_is_waived_by_allow_and_exclude(git_repo):
+    """Both waivers cover a deletion exactly as they cover an edit."""
+    _git(["rm", "Makefile"], git_repo)
+    assert cmf.check_managed_files([], git_repo, {"Makefile"}) == []
+    (git_repo / ".rhiza" / "template.yml").write_text("exclude:\n- Makefile\n", encoding="utf-8")
+    assert cmf.check_managed_files([], git_repo, set()) == []
+
+
+def test_deleted_paths_without_git_metadata(tmp_path: Path):
+    """Outside a work tree there is no deletion to report."""
+    assert cmf.deleted_paths(tmp_path) == set()
+
+
 def test_modified_paths_without_git_metadata(tmp_path: Path):
     """Outside a work tree git cannot answer, so the paths given are trusted as-is."""
     assert cmf.modified_paths(tmp_path) is None

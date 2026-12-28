@@ -175,12 +175,16 @@ repos:
 
       # Template-ownership and consistency hooks
       # No `files:` pattern: any staged file may be a template-owned one, and
-      # pass_filenames hands the hook exactly the staged paths to test. Bypass a
-      # deliberate sync commit with `SKIP=check-managed-files git commit`.
+      # pass_filenames hands the hook the staged paths to test. Deleted files are not
+      # among those, so the hook asks git for them and always_run covers a commit that
+      # contains nothing else. Bypass a deliberate sync commit with
+      # `SKIP=check-managed-files git commit`.
       - id: check-managed-files
         name: Check no template-owned file is modified
         entry: scripts/run_hook.sh check-managed-files
         language: script
+        always_run: true
+        require_serial: true
 
       - id: check-license-metadata
         name: Check license metadata is coherent

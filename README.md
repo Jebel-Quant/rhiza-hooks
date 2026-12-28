@@ -55,7 +55,7 @@ pre-commit install
 | `check-python-version-consistency` | `.python-version`, `pyproject.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-rust-version-consistency` | `rust-toolchain`, `rust-toolchain.toml`, `Cargo.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-go-version-consistency` | `.go-version`, `go.mod` | ❌ validates only | `1` on mismatch, else `0` |
-| `check-managed-files` | every staged file | ❌ validates only | `1` if a template-owned file is being modified, else `0` |
+| `check-managed-files` | every commit | ❌ validates only | `1` if a template-owned file is being modified, deleted or renamed, else `0` |
 | `check-license-metadata` | `pyproject.toml` | ❌ validates only | `1` if both licence forms are declared, else `0` |
 | `check-test-layout` | any `*.py` | ❌ validates only | `1` if a source module or class has no mirrored test (or vice versa), else `0` |
 
@@ -256,11 +256,11 @@ A leading `go` prefix is stripped before comparison, so `go1.22.5` and `1.22.5` 
 
 #### `check-managed-files`
 
-Refuses a commit that edits a file the rhiza template owns. Ownership is read from the `files:` block of `.rhiza/template.lock`, minus anything listed under `exclude:` in `.rhiza/template.yml` — an excluded path is never synced, so it belongs to the project again.
+Refuses a commit that edits, deletes or renames a file the rhiza template owns. Ownership is read from the `files:` block of `.rhiza/template.lock`, minus anything listed under `exclude:` in `.rhiza/template.yml` — an excluded path is never synced, so it belongs to the project again.
 
 Every rhiza-managed repo's `CLAUDE.md` states the rule this enforces: managed files are overwritten on the next sync. Until this hook nothing checked it, so the failure was silent and total — the edit worked, got reviewed, got merged, and vanished at the next sync.
 
-**Triggers on:** every staged file (the hook declares no `files:` pattern)
+**Triggers on:** every commit (`always_run: true`). pre-commit doesn't pass deleted files to hooks, so this one asks git for deletions itself, including the old name of a renamed file.
 
 The check is path-based: `template.lock` records paths, not content hashes. A repo that is managed but never synced (no lock file) owns everything, so the hook passes.
 
