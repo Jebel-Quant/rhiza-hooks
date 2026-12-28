@@ -152,7 +152,7 @@ class _FieldRule:
 
     When the field is present its value must be an instance of one of ``types``,
     otherwise ``type_error`` is reported. If ``empty_error`` is set, a falsy value
-    (empty list, empty string) is rejected with that message. ``exclude`` permits
+    (empty list, empty string) or a blank string is rejected with that message. ``exclude`` permits
     ``None`` by including ``type(None)`` in its ``types``.
     """
 
@@ -175,6 +175,9 @@ _FIELD_RULES: tuple[_FieldRule, ...] = (
     _FieldRule("language", (str,), "language must be a string", "language cannot be empty"),
 )
 
+# Every key holding a list, as written in the file.
+_LIST_KEYS = ("include", "exclude", "templates", "profiles")
+
 
 def _validate_field(config: dict[str, Any], rule: _FieldRule) -> list[str]:
     """Validate a single field against its rule (a no-op when the field is absent)."""
@@ -183,9 +186,30 @@ def _validate_field(config: dict[str, Any], rule: _FieldRule) -> list[str]:
     value = config[rule.key]
     if not isinstance(value, rule.types):
         return [rule.type_error]
-    if rule.empty_error is not None and not value:
+    if rule.empty_error is not None and (not value or (isinstance(value, str) and not value.strip())):
         return [rule.empty_error]
     return []
+
+
+def _validate_list_entries(config: dict[str, Any]) -> list[str]:
+    """Report every list entry that is not a non-blank string.
+
+    Runs on the raw config, because normalization keeps only one of ``templates`` and
+    ``profiles`` while the sync reads both. A value that is not a list is left to
+    :func:`_validate_field`.
+
+    >>> _validate_list_entries({"include": ["Makefile", 1], "profiles": [" "]})
+    ['include entries must be non-empty strings, got: 1', "profiles entries must be non-empty strings, got: ' '"]
+    >>> _validate_list_entries({"templates": ["core"], "exclude": None})
+    []
+    """
+    return [
+        f"{key} entries must be non-empty strings, got: {entry!r}"
+        for key in _LIST_KEYS
+        if isinstance(config.get(key), list)
+        for entry in config[key]
+        if not isinstance(entry, str) or not entry.strip()
+    ]
 
 
 def validate_rhiza_config(filepath: Path) -> list[str]:
@@ -206,6 +230,7 @@ def validate_rhiza_config(filepath: Path) -> list[str]:
     errors = []
     errors.extend(_validate_unknown_keys(raw_config))
     errors.extend(_validate_alias_conflicts(raw_config))
+    errors.extend(_validate_list_entries(raw_config))
 
     # Normalize aliases for subsequent validation
     config = normalize_config(raw_config)
