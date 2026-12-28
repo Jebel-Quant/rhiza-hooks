@@ -259,6 +259,7 @@ def test_the_pointer_rhiza_init_writes_for_a_non_python_repo_is_valid(temp_confi
     [
         ("[go]", "language must be a string"),
         ('""', "language cannot be empty"),
+        ('"  "', "language cannot be empty"),
     ],
 )
 def test_language_is_type_checked_but_not_enumerated(temp_config, value, expected):
@@ -363,6 +364,43 @@ def test_template_branch_not_string(temp_config):
     """)
     errors = validate_rhiza_config(config)
     assert errors == ["template-branch must be a string"]
+
+
+@pytest.mark.parametrize("key", ["ref", "template-branch"])
+def test_blank_template_branch(temp_config, key):
+    """A ref made of spaces names nothing, so it counts as empty (#516)."""
+    config = temp_config(f"""
+        template-repository: owner/repo
+        {key}: "  "
+        include:
+          - Makefile
+    """)
+    assert validate_rhiza_config(config) == ["template-branch cannot be empty"]
+
+
+@pytest.mark.parametrize("key", ["include", "exclude", "templates", "profiles"])
+@pytest.mark.parametrize(("entry", "shown"), [("1", "1"), ("null", "None"), ('" "', "' '"), ("[core]", "['core']")])
+def test_list_entry_that_is_not_text(temp_config, key, entry, shown):
+    """Each entry must be a non-blank string, and the error names the key as written (#516)."""
+    other = "include" if key == "exclude" else "exclude"
+    config = temp_config(f"""
+        template-repository: owner/repo
+        template-branch: main
+        {other}: [Makefile]
+        {key}: [core, {entry}]
+    """)
+    assert validate_rhiza_config(config) == [f"{key} entries must be non-empty strings, got: {shown}"]
+
+
+def test_profiles_entries_are_checked_next_to_templates(temp_config):
+    """The sync reads both lists, so neither may hide the other's bad entry (#516)."""
+    config = temp_config("""
+        template-repository: owner/repo
+        template-branch: main
+        profiles: [1]
+        templates: [legal]
+    """)
+    assert validate_rhiza_config(config) == ["profiles entries must be non-empty strings, got: 1"]
 
 
 def test_empty_template_branch(temp_config):
