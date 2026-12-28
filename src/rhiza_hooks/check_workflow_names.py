@@ -11,9 +11,13 @@ Migrated from: https://github.com/Jebel-Quant/rhiza/.rhiza/scripts/check_workflo
 from __future__ import annotations
 
 import json
+import re
 import sys
 
 import yaml
+
+# The prefix in any casing, with or without a space after it.
+_PREFIX = re.compile(r"\s*\(RHIZA\)\s*", re.IGNORECASE)
 
 
 def _expected_name(name: str) -> str:
@@ -28,19 +32,24 @@ def _expected_name(name: str) -> str:
     >>> _expected_name("(RHIZA) MY WORKFLOW")
     '(RHIZA) MY WORKFLOW'
 
+    A prefix in another casing, or with no space after it, is replaced rather than doubled:
+
+    >>> _expected_name("(rhiza) build"), _expected_name("(RHIZA)BUILD")
+    ('(RHIZA) BUILD', '(RHIZA) BUILD')
+
     A folded or block YAML scalar reaches this function with embedded newlines;
     they collapse so the rewritten ``name:`` stays a single line:
 
     >>> _expected_name("build\n  and  test\n")
     '(RHIZA) BUILD AND TEST'
     """
-    prefix = "(RHIZA) "
     # Remove prefix if present to verify the rest of the string
-    clean_name = name[len(prefix) :] if name.startswith(prefix) else name
+    match = _PREFIX.match(name)
+    clean_name = name[match.end() :] if match else name
     # Collapse any internal/trailing whitespace (e.g. from a folded/block YAML
     # scalar, where PyYAML yields newlines) so the rewrite is a single line.
     clean_name = " ".join(clean_name.split())
-    return f"{prefix}{clean_name.upper()}"
+    return f"(RHIZA) {clean_name.upper()}"
 
 
 def _find_name_value(text: str) -> yaml.Event | None:
