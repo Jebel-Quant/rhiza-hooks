@@ -33,23 +33,21 @@ bite — CLAUDE.md's warning to verify that before relying on an exclusion still
 ``test_live_exclusions_kept_their_file_out_of_the_last_sync`` below is as close as a test
 can get to checking it without running a sync.
 
-Same network dependency and the same skip condition as the pre-commit parity test: a
-transport failure skips (an offline machine cannot tell a healthy repository from a broken
-one), an HTTP error fails (a 404 means the pinned ref is wrong, which is a real finding).
+Same network dependency and the same failure rules as the pre-commit parity test, both
+from ``_template_fetch``: an unreachable or erroring server skips, a 4xx fails (a 404
+means the pinned ref is wrong, which is a real finding).
 """
 
 from __future__ import annotations
 
 import io
 import tarfile
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import pytest
 import yaml
+from _template_fetch import fetch
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _TEMPLATE_YML = _REPO_ROOT / ".rhiza" / "template.yml"
@@ -96,28 +94,10 @@ def _declared_names(config: dict[str, Any], *keys: str) -> list[str]:
     return names
 
 
-def _fetch(url: str, *, what: str) -> bytes:
-    """GET ``url``, skipping on a transport failure and failing on an HTTP error."""
-    # The scheme is fixed by each caller's literal prefix, but the repository and ref come
-    # from a file, so bandit sees a computed URL and cannot rule out `file:` or a custom
-    # scheme (B310). Re-assert it, which is what makes the suppressions below true rather
-    # than merely quiet.
-    # The sibling parity test needs no `noqa`: it builds its URL in the same function, so
-    # ruff can see the literal prefix. Here the URL arrives as an argument and it cannot.
-    assert urlparse(url).scheme == "https", f"refusing to fetch a non-https URL: {url}"
-    try:
-        with urllib.request.urlopen(url, timeout=_FETCH_TIMEOUT_SECONDS) as response:  # noqa: S310  # nosec B310
-            return bytes(response.read())
-    except urllib.error.HTTPError as exc:  # pragma: no cover - needs a bad pin to reach
-        pytest.fail(f"HTTP {exc.code} fetching {what} from {url}: the pinned ref or the path is wrong")
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        pytest.skip(f"cannot reach {url} ({exc}); network-dependent parity check skipped")
-
-
 def _fetch_bundles_doc(repository: str, ref: str) -> dict[str, Any]:
     """Fetch and parse the template's ``.rhiza/template-bundles.yml`` at ``ref``."""
     url = f"https://raw.githubusercontent.com/{repository}/{ref}/.rhiza/template-bundles.yml"
-    parsed = yaml.safe_load(_fetch(url, what="the bundles document"))
+    parsed = yaml.safe_load(fetch(url, what="the bundles document", timeout=_FETCH_TIMEOUT_SECONDS))
     assert isinstance(parsed, dict), f"bundles document at {ref} is not a mapping"
     return parsed
 
@@ -131,7 +111,7 @@ def _fetch_tracked_paths(repository: str, ref: str) -> set[str]:
     rather than hold its own copy.
     """
     url = f"https://codeload.github.com/{repository}/tar.gz/{ref}"
-    archive = _fetch(url, what="the template archive")
+    archive = fetch(url, what="the template archive", timeout=_FETCH_TIMEOUT_SECONDS)
     paths: set[str] = set()
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
         for member in tar:
