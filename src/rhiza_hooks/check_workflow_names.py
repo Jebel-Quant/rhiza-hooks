@@ -10,6 +10,7 @@ Migrated from: https://github.com/Jebel-Quant/rhiza/.rhiza/scripts/check_workflo
 
 from __future__ import annotations
 
+import json
 import sys
 
 import yaml
@@ -42,51 +43,54 @@ def _expected_name(name: str) -> str:
     return f"{prefix}{clean_name.upper()}"
 
 
-def _is_block_scalar_name(line: str) -> bool:
-    """True if a top-level ``name:`` line opens a block scalar (``|`` / ``>``).
+def _find_name_value(text: str) -> yaml.Event | None:
+    """Return the parser event for the value of the top-level ``name`` key.
 
-    Detection keys on the leading indicator character (``[:1]``) so chomping
-    variants like ``>-`` / ``|-`` are recognised too.
+    The event carries the exact start and end of the value, however it is written
+    (plain, quoted or block scalar, on one line or several). Only keys of the root
+    mapping are considered, so job- and step-level ``name:`` keys never match. The
+    first match wins; None means there is no top-level ``name``.
     """
-    return line[len("name:") :].strip()[:1] in ("|", ">")
-
-
-def _is_block_continuation(line: str) -> bool:
-    """True if ``line`` continues a block scalar's value.
-
-    YAML indentation is spaces, so a scalar's continuation lines are blank or
-    space-indented; the first flush-left line ends the scalar.
-    """
-    return line.strip() == "" or line.startswith(" ")
-
-
-def _count_block_continuations(following: list[str]) -> int:
-    """Count the leading block-scalar continuation lines in ``following``."""
-    count = 0
-    for line in following:
-        if not _is_block_continuation(line):
-            break
-        count += 1
-    return count
+    depth = 0
+    key: yaml.Event | None = None
+    for event in yaml.parse(text, Loader=yaml.SafeLoader):
+        if isinstance(event, yaml.CollectionEndEvent):
+            depth -= 1
+        elif depth == 1 and isinstance(event, yaml.NodeEvent):
+            # Children of the root mapping alternate between keys and values.
+            if key is None:
+                key = event
+            elif isinstance(key, yaml.ScalarEvent) and key.value == "name":
+                return event
+            else:
+                key = None
+        if isinstance(event, yaml.CollectionStartEvent):
+            depth += 1
+    return None
 
 
 def _replace_name_lines(lines: list[str], expected_name: str) -> list[str]:
-    """Return ``lines`` with the first top-level ``name:`` set to ``expected_name``.
+    r"""Return ``lines`` with the top-level ``name`` set to ``expected_name``.
 
-    Only the top-level workflow ``name`` is rewritten: it is the sole ``name:``
-    key at column 0, so job- and step-level ``name:`` keys (always indented)
-    never match, and only the first match is replaced. If the value is a block
-    scalar (``name: >`` / ``name: |``), its continuation lines are dropped so no
-    orphan scalar text is left behind. When no top-level ``name:`` line exists,
-    the lines are returned unchanged.
+    Exactly the old value is replaced, including any continuation lines, so
+    everything else in the file (comments among it) is kept. The new value is written
+    as a JSON string, which is also a valid double-quoted YAML scalar, so quotes and
+    backslashes in the name are escaped. When there is no top-level ``name``, the
+    lines are returned unchanged.
+
+    >>> _replace_name_lines(['name: build\n', '  "it"  # note\n', 'on: push\n'], '(RHIZA) BUILD "IT"')
+    ['name: "(RHIZA) BUILD \\"IT\\""  # note\n', 'on: push\n']
     """
-    for idx, line in enumerate(lines):
-        if line.startswith("name:"):
-            tail = idx + 1
-            if _is_block_scalar_name(line):
-                tail += _count_block_continuations(lines[idx + 1 :])
-            return [*lines[:idx], f'name: "{expected_name}"\n', *lines[tail:]]
-    return list(lines)
+    text = "".join(lines)
+    value = _find_name_value(text)
+    if value is None or value.start_mark is None or value.end_mark is None:
+        return list(lines)
+    scalar = json.dumps(expected_name, ensure_ascii=False)
+    if isinstance(value, yaml.ScalarEvent) and value.style in ("|", ">"):
+        # A block scalar's span includes its final line break.
+        scalar += "\n"
+    replaced = text[: value.start_mark.index] + scalar + text[value.end_mark.index :]
+    return replaced.splitlines(keepends=True)
 
 
 def _rewrite_workflow_name(filepath: str, expected_name: str) -> None:

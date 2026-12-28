@@ -92,17 +92,20 @@ def modified_paths(repo_root: Path) -> set[str] | None:
         was handed instead of narrowing them.
     """
     try:
+        # -z: without it git quotes and escapes non-ASCII paths ("docs/\303\251.md"),
+        # which would then match neither the lock nor the paths pre-commit passes.
         result = subprocess.run(  # nosec B603 B607
-            ["git", "diff", "--name-only", "HEAD"],  # noqa: S607
+            ["git", "diff", "--name-only", "-z", "HEAD"],  # noqa: S607
             cwd=repo_root,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
             check=True,
             timeout=30,
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    return {line.strip() for line in result.stdout.splitlines() if line.strip()}
+    return {path for path in result.stdout.split("\0") if path}
 
 
 def _offenders(filenames: list[str], repo_root: Path, managed: set[str], allowed: set[str]) -> list[str]:

@@ -411,6 +411,30 @@ def test_compound_specifier_upper_bound_violated(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("pinned", "specifier", "consistent"),
+    [
+        ("3.11", ">=3.11,!=3.11.3", True),
+        ("3.11", ">3.11.2", True),
+        ("3.11", "<3.11.9", True),
+        ("3.12", "~=3.11.4", False),
+        ("3.11", "~=3.11.4", True),
+        ("3.11", "<3.11.0", False),
+        ("3.10", ">=3.11.2", False),
+        ("3.12", ">=3.11.2", True),
+    ],
+)
+def test_patch_level_clauses(tmp_path: Path, pinned: str, specifier: str, consistent: bool) -> None:
+    """A pin passes a patch-level clause when one of its patch releases does (#467)."""
+    (tmp_path / ".python-version").write_text(f"{pinned}\n")
+    (tmp_path / "pyproject.toml").write_text(f'[project]\nrequires-python = "{specifier}"\n')
+    mismatch = (
+        f"Python version mismatch: .python-version has {pinned}, but pyproject.toml requires-python is {specifier}"
+    )
+
+    assert check_version_consistency(tmp_path) == ([] if consistent else [mismatch])
+
+
 def test_no_python_version_file(tmp_path: Path) -> None:
     """No error when .python-version doesn't exist."""
     (tmp_path / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.11"\n')
