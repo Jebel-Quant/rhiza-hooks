@@ -27,13 +27,11 @@ repos:
       # Additional utility hooks
       - id: check-rhiza-config
       - id: check-template-lock-ref
-      - id: check-rhiza-task-config
       - id: check-python-version-consistency
       - id: check-rust-version-consistency
       - id: check-go-version-consistency
       # Template-ownership and consistency hooks
       - id: check-managed-files
-      - id: check-license-metadata
       - id: check-test-layout
 ```
 
@@ -51,12 +49,10 @@ pre-commit install
 | `update-readme-help` | `Makefile` | ✅ rewrites `README.md` between markers | `1` if `README.md` was changed, else `0` (never fails when `make help` is unavailable) |
 | `check-rhiza-config` | `.rhiza/template.yml` | ❌ validates only | `1` if invalid, else `0` |
 | `check-template-lock-ref` | `.rhiza/template.lock` (reads both files) | ❌ validates only | `1` if the ref or repository disagree, else `0` |
-| `check-rhiza-task-config` | `pyproject.toml`, `Cargo.toml`, `rhiza.toml` | ❌ validates only | `1` on an unknown or table-valued rhiza-task setting, else `0` |
 | `check-python-version-consistency` | `.python-version`, `pyproject.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-rust-version-consistency` | `rust-toolchain`, `rust-toolchain.toml`, `Cargo.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-go-version-consistency` | `.go-version`, `go.mod` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-managed-files` | every commit | ❌ validates only | `1` if a template-owned file is being modified, deleted or renamed, else `0` |
-| `check-license-metadata` | `pyproject.toml` | ❌ validates only | `1` if both licence forms are declared, else `0` |
 | `check-test-layout` | any `*.py` | ❌ validates only | `1` if a source module or class has no mirrored test (or vice versa), else `0` |
 
 Details for each hook follow.
@@ -153,31 +149,6 @@ It triggers on the lock only. `/rhiza:update` commits the `ref:` bump before the
 
 - `pins ref vX but .rhiza/template.lock was synced at vY`: run `/rhiza:update` or `rhiza sync` to bring the files in line with the pointer, or put `ref:` back to the synced value.
 - A repo with no `.rhiza/template.lock` has never been synced and passes. Missing, malformed or ref-less files also pass; `check-rhiza-config` reports those.
-
-#### `check-rhiza-task-config`
-
-Rejects rhiza-task settings the CLI would silently ignore. rhiza-task drops any key it doesn't recognise, so a typo like `coverage-fail-undr = 100` leaves `coverage-fail-under` at its default of 90. CI stays green and the config file looks right. It also drops keys whose value is a table.
-
-The hook checks `[tool.rhiza-task]` in `pyproject.toml` and `Cargo.toml`, plus `rhiza.toml` (its `[tool.rhiza-task]` table, otherwise its top-level keys). It matches keys the way the CLI does: `-` and `_` are interchangeable. For an unknown key it suggests the closest real setting:
-
-```text
-ERROR: pyproject.toml: [tool.rhiza-task] coverage-fail-undr is not a rhiza-task setting (did you mean coverage-fail-under?)
-```
-
-The known settings are a fixed list taken from rhiza-task's `Config` dataclass, so the hook runs offline.
-
-**Triggers on:** `pyproject.toml`, `Cargo.toml`, `rhiza.toml`
-
-**Usage:**
-
-```yaml
-- id: check-rhiza-task-config
-  # args: [--allow, some-new-setting]  # for a setting newer than the hook's list
-```
-
-**Troubleshooting:**
-
-- A real setting reported as unknown means your rhiza-task is newer than this hook's list. Pass `--allow <key>` (repeatable) until a rhiza-hooks release catches up.
 
 #### `check-python-version-consistency`
 
@@ -286,34 +257,6 @@ The check is path-based: `template.lock` records paths, not content hashes. A re
 - To take permanent local ownership of one, add it to `exclude:` in `.rhiza/template.yml`. A directory entry such as `docs/` covers every file under it. That is the durable fix; `--allow` is not.
 - A `rhiza sync` commit legitimately rewrites managed files wholesale. Bypass the hook for it with `SKIP=check-managed-files git commit ...`.
 
-#### `check-license-metadata`
-
-Rejects a `pyproject.toml` that declares both a PEP 639 `license` expression and a legacy `License :: OSI Approved :: …` trove classifier. That combination is not merely redundant — `setuptools>=77` refuses to build the project at all ("License classifiers have been superseded by license expressions"), and `uv_build` warns.
-
-Either form **alone** is fine, and so is the pre-PEP-639 table form (`license = {file = "LICENSE"}`) next to a classifier: that is valid legacy metadata.
-
-**Triggers on:** `pyproject.toml`
-
-Validating SPDX expression syntax is out of scope; the value here is the rule that breaks builds.
-
-**Options:**
-
-| Flag | Default | Effect |
-| --- | --- | --- |
-| `--require-license` | off | Also fail when no licence is declared at all; `dynamic = ["license"]` counts as declaring one |
-
-**Usage:**
-
-```yaml
-- id: check-license-metadata
-  # args: [--require-license]   # Optional: also require that a licence is declared
-```
-
-**Troubleshooting:**
-
-- Delete the `License :: …` classifier and keep the SPDX expression; that is the direction packaging has moved.
-- rhiza's synced `test_license_classifier_present` still asserts the classifier through template v1.2.1, which is unsatisfiable for a PEP 639 project (filed upstream as jebel-quant/rhiza#1440). Do not "fix" that test by adding the classifier back — it trades a failing test for an unbuildable package.
-
 #### `check-test-layout`
 
 Enforces that the test tree mirrors the source tree 1:1, **in both directions**:
@@ -368,6 +311,15 @@ reason = "Tests are grouped by behaviour; per-module coverage is enforced by a 1
 
 - A reported orphan is usually right: check whether the source module was renamed or deleted and its test left behind.
 - For a whole subtree that legitimately has no counterpart (repository meta-tests, integration suites), use `exempt_dirs`. For one loose file, use `exempt_files` — `exempt_dirs` cannot express it, since the file's first path component is the file itself.
+
+### Removed hooks
+
+These hooks shipped up to `v2.1.0`. Later versions don't have them, so remove their ids from your `.pre-commit-config.yaml` when you upgrade; pre-commit stops on an id it can't find.
+
+| Hook | What checks it now |
+| --- | --- |
+| `check-rhiza-task-config` | `rhiza-task` 1.18.0 and later stops with an error on an unknown setting or a table where a plain value belongs. Versions 1.14.0 to 1.17.1 ignored a misspelled setting, so move to 1.18.0 first. |
+| `check-license-metadata` | `make rhiza-test` rejects any `License ::` classifier, through `pytest-rhiza` 0.7.0. Nothing replaces `--require-license`. |
 
 ## 🛠️ Development
 

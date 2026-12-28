@@ -16,6 +16,12 @@ defines every name, so both could only ever pass), `check-bumpversion-config` (p
 the template deleted at v1.3.0), and `check-template-bundles` (disabled in every
 template bundle since rhiza #660; `rhiza sync` rejects unknown bundles itself).
 
+Two more went after `v2.1.0`, once the tools they guarded did the check themselves (#533):
+`check-rhiza-task-config` (`rhiza-task` 1.18.0 exits 2 on an unknown or table-valued setting,
+where 1.17.1 silently ignored a typo) and `check-license-metadata` (`pytest-rhiza` 0.7.0's
+`test_no_license_classifier`, run by `make rhiza-test`, rejects any `License ::` classifier;
+its `--require-license` option has no replacement).
+
 ## Rhiza-managed files — do NOT edit directly
 
 This project syncs its development infrastructure from the **Rhiza** template repo

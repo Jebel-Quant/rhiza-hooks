@@ -144,13 +144,6 @@ repos:
         files: ^\.rhiza/template\.lock$
         pass_filenames: false
 
-      - id: check-rhiza-task-config
-        name: Check rhiza-task settings are ones the CLI reads
-        entry: scripts/run_hook.sh check-rhiza-task-config
-        language: script
-        files: (^pyproject\.toml$|^Cargo\.toml$|^rhiza\.toml$)
-        pass_filenames: false
-
       - id: check-python-version-consistency
         name: Check Python version consistency
         entry: scripts/run_hook.sh check-python-version-consistency
@@ -184,13 +177,6 @@ repos:
         language: script
         always_run: true
         require_serial: true
-
-      - id: check-license-metadata
-        name: Check license metadata is coherent
-        entry: scripts/run_hook.sh check-license-metadata
-        language: script
-        files: ^pyproject\.toml$
-        pass_filenames: false
 
       - id: check-test-layout
         name: Check tests mirror sources 1:1 (files + Test classes)

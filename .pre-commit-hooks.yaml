@@ -43,16 +43,6 @@
   files: ^\.rhiza/template\.lock$
   pass_filenames: false
 
-# Offline: the known settings are a static list, so a commit never waits on a download.
-# rhiza-task reads [tool.rhiza-task] from pyproject.toml and Cargo.toml, and rhiza.toml.
-- id: check-rhiza-task-config
-  name: Check rhiza-task settings are ones the CLI reads
-  description: Rejects unknown or table-valued keys in rhiza-task's settings, which the CLI silently ignores (so a typo falls back to the default)
-  entry: check-rhiza-task-config
-  language: python
-  files: (^pyproject\.toml$|^Cargo\.toml$|^rhiza\.toml$)
-  pass_filenames: false
-
 - id: check-python-version-consistency
   name: Check Python version consistency
   description: Ensures Python version is consistent across .python-version and pyproject.toml
@@ -90,15 +80,6 @@
   language: python
   always_run: true
   require_serial: true
-
-- id: check-license-metadata
-  name: Check license metadata is coherent
-  # Quoted: an unquoted "License:: " would end the scalar at the colon-space.
-  description: "Rejects a PEP 639 license expression declared alongside a License:: trove classifier"
-  entry: check-license-metadata
-  language: python
-  files: ^pyproject\.toml$
-  pass_filenames: false
 
 # pass_filenames is false because parity is a property of the whole tree: the orphan
 # direction has to see every test file, not just the staged ones. `files:` still gates
