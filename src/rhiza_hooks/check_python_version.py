@@ -32,9 +32,6 @@ _COMPARATORS: dict[str, Callable[[tuple[int, int], tuple[int, int]], bool]] = {
 def get_python_version_file(repo_root: Path) -> str | None:
     """Read Python version from .python-version file.
 
-    Args:
-        repo_root: Root directory of the repository
-
     The first ``major.minor`` anywhere in the file is used, so interpreter-prefixed
     forms that uv and pyenv accept are checked too. Content naming no version at
     all — or that cannot be read as UTF-8 — is treated as unspecified, like a missing file.

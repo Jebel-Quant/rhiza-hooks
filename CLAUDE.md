@@ -389,8 +389,8 @@ whatever was appended to it.
 
 If you add a git remote for the template repo (e.g. `git remote add rhiza
 …jebel-quant/rhiza`), a plain `git fetch` pulls that remote's release tags (`v1.8.0`, and
-every earlier one) into your local tag namespace, where they outrank this repo's own —
-`v1.3.0` is the newest here. They are template tags, not rhiza-hooks tags.
+every earlier one) into your local tag namespace, where they mix with this repo's own
+and can outrank them. They are template tags, not rhiza-hooks tags.
 
 **This no longer fails a test.** It used to break
 `pytest_rhiza.checks.test_pyproject::TestGitTagVersion`, which compared the

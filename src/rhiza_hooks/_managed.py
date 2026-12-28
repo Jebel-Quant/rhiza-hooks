@@ -8,12 +8,12 @@ set of *template-owned* paths is the first minus the second, and it is the answe
 several hooks need: editing such a path is pointless (the next sync overwrites
 it), and pointing release tooling at one is actively harmful.
 
-The subtraction is not optional. The lock's ``files:`` block lists every path the
-profile would deliver **including ones the project excludes** — and the lock's own
-``exclude:`` key does not mirror ``template.yml``'s (it is ``[]`` in a repo with two
-active exclusions). So ``template.yml`` is the only reliable source for the opt-outs,
-and a caller that trusted ``files:`` alone would flag files the project legitimately
-owns.
+The subtraction is not optional. A current sync leaves excluded paths out of the lock's
+``files:`` block and records them under its own ``exclude:`` key, but the lock is a
+snapshot of the last sync. A path added to ``template.yml``'s ``exclude:`` since then is
+still listed under ``files:``, and locks written by older syncs list every excluded path
+there. So ``template.yml`` is the authority for the opt-outs, and a caller that trusted
+``files:`` alone would flag files the project legitimately owns.
 """
 
 from __future__ import annotations
