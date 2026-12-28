@@ -73,11 +73,13 @@ def test_clean_layout_has_no_errors(tmp_path: Path) -> None:
 
 
 def test_missing_test_file(tmp_path: Path) -> None:
-    """A source module with no matching test file is reported."""
+    """A source module with no matching test file is reported, and only once (#531)."""
     src, tests = tmp_path / "src", tmp_path / "tests"
     _write(src / "foo.py", "x = 1\n")
     tests.mkdir()
-    assert any("missing test file" in e for e in ctl.check(src, tests))
+    errors = ctl.check(src, tests)
+    assert len(errors) == 1
+    assert errors[0].startswith("missing test file")
 
 
 def test_missing_test_class(tmp_path: Path) -> None:

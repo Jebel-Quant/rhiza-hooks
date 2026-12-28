@@ -206,6 +206,12 @@ def test_modified_managed_file_is_reported(git_repo):
     assert errors[0].startswith("Makefile is owned by jebel-quant/rhiza")
 
 
+def test_modified_managed_file_not_passed_is_ignored(git_repo):
+    """An edit pre-commit did not pass is left alone; only deletions come from git (#531)."""
+    (git_repo / "Makefile").write_text("test:\n\techo changed\n", encoding="utf-8")
+    assert cmf.check_managed_files([], git_repo, set()) == []
+
+
 def test_staged_managed_file_is_reported(git_repo):
     """A staged change counts: that is exactly what a commit is about to record."""
     (git_repo / "Makefile").write_text("test:\n\techo staged\n", encoding="utf-8")

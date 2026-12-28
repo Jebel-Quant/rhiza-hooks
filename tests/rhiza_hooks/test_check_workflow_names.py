@@ -292,6 +292,19 @@ def test_literal_block_scalar_name_is_collapsed(tmp_path: Path) -> None:
     assert workflow.read_text() == 'name: "(RHIZA) MY WORKFLOW"\non: push\n'
 
 
+@pytest.mark.parametrize("style", ["|", ">"])
+def test_block_scalar_name_keeps_lf_line_endings(tmp_path: Path, style: str) -> None:
+    """The line break put back after a block scalar is the file's own (#531).
+
+    Compared as bytes, because ``read_text`` would turn a stray CRLF back into LF.
+    """
+    workflow = tmp_path / "workflow.yml"
+    workflow.write_bytes(f"name: {style}\n  My\n  Workflow\non: push\n".encode())
+
+    assert check_file(str(workflow)) is False
+    assert workflow.read_bytes() == b'name: "(RHIZA) MY WORKFLOW"\non: push\n'
+
+
 def test_chomped_folded_block_scalar_name_is_collapsed(tmp_path: Path) -> None:
     """A folded block scalar with a chomping indicator (`>-`) is collapsed too.
 

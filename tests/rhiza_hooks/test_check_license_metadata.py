@@ -134,6 +134,12 @@ def test_pyproject_without_project_table_passes(tmp_path: Path) -> None:
     assert clm.check_license_metadata(tmp_path) == []
 
 
+def test_project_that_is_not_a_table_passes(tmp_path: Path) -> None:
+    """A ``project`` key holding a plain value is ignored rather than crashing the hook (#531)."""
+    (tmp_path / "pyproject.toml").write_text('project = "demo"\n', encoding="utf-8")
+    assert clm.check_license_metadata(tmp_path) == []
+
+
 def test_unreadable_pyproject_passes(tmp_path: Path) -> None:
     """An unreadable pyproject.toml is treated as absent rather than crashing the hook."""
     path = tmp_path / "pyproject.toml"
