@@ -113,6 +113,18 @@ def test_missing_required_keys(temp_config):
     assert "At least one of 'include' or 'templates' must be present" not in errors
 
 
+def test_missing_required_keys_are_reported_in_a_stable_order(temp_config):
+    """Both missing keys are reported alphabetically, not in set order (#504)."""
+    config = temp_config("""
+        include:
+          - Makefile
+    """)
+    assert validate_rhiza_config(config) == [
+        "Missing required key: template-branch",
+        "Missing required key: template-repository",
+    ]
+
+
 def test_missing_template_branch(temp_config):
     """A config without template-branch is reported and skips branch validation."""
     config = temp_config("""

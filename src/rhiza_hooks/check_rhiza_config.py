@@ -53,7 +53,7 @@ def _validate_required_keys(config: dict[str, Any]) -> list[str]:
     so a config spelling the key ``ref:`` reaches here already canonical.
     """
     errors = []
-    for key in REQUIRED_KEYS:
+    for key in sorted(REQUIRED_KEYS):  # a set, whose own order varies between runs
         if key not in config:
             errors.append(f"Missing required key: {key}")
     return errors
