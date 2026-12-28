@@ -12,7 +12,7 @@ from pathlib import Path
 from rhiza_hooks._cli import parse_ignored_filenames, report_errors
 from rhiza_hooks._repo import find_repo_root
 from rhiza_hooks._toml import load_toml
-from rhiza_hooks._version import _padded
+from rhiza_hooks._version import padded
 
 # Version comparison is a table lookup keyed by the specifier operator, applied to
 # releases zero-padded to one length. A bare specifier ("") is treated as equality,
@@ -172,13 +172,13 @@ def _matches(release: tuple[int, ...], operator: str, constraint: str) -> bool:
         return True
     numbers = tuple(int(part) for part in constraint.removesuffix(".*").split("."))
     length = max(len(release), len(numbers))
-    release = _padded(release, length)
+    release = padded(release, length)
     if constraint.endswith(".*"):
         # A wildcard compares only the parts it names; PEP 440 allows it on == and !=.
         return comparator(release[: len(numbers)], numbers)
     if operator == "~=" and release[: len(numbers) - 1] != numbers[:-1]:
         return False
-    return comparator(release, _padded(numbers, length))
+    return comparator(release, padded(numbers, length))
 
 
 def _candidate_releases(version: str, clauses: list[tuple[str, str]]) -> list[tuple[int, ...]]:

@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from rhiza_hooks._version import _padded, parse_version, same_version, version_at_least
+from rhiza_hooks._version import padded, parse_version, same_version, version_at_least
 
 # ---------------------------------------------------------------------------
 # Unit tests: parse_version
@@ -50,16 +50,16 @@ def test_parse_version_ignores_trailing_dot() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Unit tests: _padded
+# Unit tests: padded
 # ---------------------------------------------------------------------------
 def test_padded_extends_with_zeros() -> None:
     """Padding appends exactly the missing number of zero components."""
-    assert _padded((1, 22), 4) == (1, 22, 0, 0)
+    assert padded((1, 22), 4) == (1, 22, 0, 0)
 
 
 def test_padded_is_identity_at_full_length() -> None:
     """Padding to the tuple's own length leaves it untouched."""
-    assert _padded((1, 22, 3), 3) == (1, 22, 3)
+    assert padded((1, 22, 3), 3) == (1, 22, 3)
 
 
 # ---------------------------------------------------------------------------
