@@ -169,7 +169,7 @@ _REQUIRE_ENV = os.environ.get("RHIZA_REQUIRE_E2E")
 _UNDER_CI = os.environ.get("CI", "").lower() in {"1", "true"}
 
 # A repository that declares consistent versions for the three version-consistency
-# hooks, plus a pyproject.toml for check-license-metadata to read.
+# hooks.
 _FIXTURE_FILES = {
     ".python-version": "3.11\n",
     "pyproject.toml": '[project]\nname = "e2e"\nrequires-python = ">=3.11"\n',
@@ -191,7 +191,6 @@ _EXPECTED_TO_RUN = frozenset(
         "check-rust-version-consistency",
         "check-go-version-consistency",
         "check-managed-files",
-        "check-license-metadata",
     }
 )
 

@@ -65,12 +65,10 @@ check-rhiza-workflow-names = "rhiza_hooks.check_workflow_names:main"
 update-readme-help = "rhiza_hooks.update_readme_help:main"
 check-rhiza-config = "rhiza_hooks.check_rhiza_config:main"
 check-template-lock-ref = "rhiza_hooks.check_template_lock_ref:main"
-check-rhiza-task-config = "rhiza_hooks.check_rhiza_task_config:main"
 check-python-version-consistency = "rhiza_hooks.check_python_version:main"
 check-rust-version-consistency = "rhiza_hooks.check_rust_version:main"
 check-go-version-consistency = "rhiza_hooks.check_go_version:main"
 check-managed-files = "rhiza_hooks.check_managed_files:main"
-check-license-metadata = "rhiza_hooks.check_license_metadata:main"
 check-test-layout = "rhiza_hooks.check_test_layout:main"
 
 [tool.hatch.build.targets.wheel]
