@@ -192,6 +192,7 @@ Ensures Python version is consistent between `.python-version` and `pyproject.to
 **Troubleshooting:**
 
 - Keep `.python-version` aligned with `project.requires-python` in `pyproject.toml`.
+- Conda and GraalPy pins such as `miniconda3-4.7.12` are skipped, because the version in the name is the distribution's, not Python's. `pypy3.10` and `cpython-3.12.4` are checked.
 - If ranges are used (for example `>=3.11`), ensure the `.python-version` value satisfies that range. Versions compare as PEP 440 defines: `3.11` stands for any 3.11 release and passes when one of them satisfies the whole range, while `3.11.2` is compared exactly. So `3.12.4` does not satisfy `<=3.12` or `==3.12`; write `<3.13` or `==3.12.*` instead.
 
 #### `check-rust-version-consistency`
