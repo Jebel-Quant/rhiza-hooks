@@ -297,6 +297,15 @@ def test_go_version_file_disagrees_with_toolchain(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize("toolchain", ["default", "local"])
+@pytest.mark.parametrize("pinned", ["1.22", "1.22.5", "1.23rc1"])
+def test_toolchain_without_a_version_agrees_with_any_pin(tmp_path: Path, toolchain: str, pinned: str) -> None:
+    """``toolchain default`` and ``toolchain local`` name no version to disagree with (#513)."""
+    _write(tmp_path, "go.mod", f"go 1.22\ntoolchain {toolchain}\n")
+    _write(tmp_path, ".go-version", f"{pinned}\n")
+    assert check_version_consistency(tmp_path) == []
+
+
 def test_go_version_file_agrees_modulo_trailing_zero(tmp_path: Path) -> None:
     """``1.22`` and ``1.22.0`` name the same toolchain, not a mismatch."""
     _write(tmp_path, "go.mod", "go 1.22\ntoolchain go1.22.0\n")
