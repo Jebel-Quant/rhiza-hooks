@@ -113,6 +113,23 @@ def test_orphan_test_class(tmp_path: Path) -> None:
     assert any("orphan test class TestBar" in e for e in ctl.check(src, tests))
 
 
+@pytest.mark.parametrize("broken", ["src/a.py", "tests/test_a.py"])
+def test_unparseable_file_is_reported_once_beside_other_violations(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], broken: str
+) -> None:
+    """A syntax error on either side is listed once and hides nothing else (#483)."""
+    src, tests = tmp_path / "src", tmp_path / "tests"
+    _write(src / "a.py")
+    _write(tests / "test_a.py")
+    _write(tmp_path / broken, "x = = 1\n")
+    _write(src / "b.py")
+
+    assert ctl.main(["--src", str(src), "--tests", str(tests)]) == 1
+    err = capsys.readouterr().err
+    assert err.count(f"cannot parse {tmp_path / broken}: ") == 1
+    assert "missing test file" in err
+
+
 def test_main_ok(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """``main()`` exits 0 and prints the success message for a clean layout."""
     src, tests = tmp_path / "src", tmp_path / "tests"
