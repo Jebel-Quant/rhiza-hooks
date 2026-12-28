@@ -17,10 +17,13 @@ from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
+from packaging.specifiers import SpecifierSet
 
 from rhiza_hooks.check_python_version import (
+    _parse_specifier,
+    _satisfies_all,
     check_version_consistency,
     find_repo_root,
     get_pyproject_requires_python,
@@ -83,9 +86,10 @@ def test_gt_satisfied() -> None:
     assert version_satisfies_constraint("3.12", ">", "3.11") is True
 
 
-def test_gt_not_satisfied_equal() -> None:
-    """Version 3.11 does not satisfy >3.11."""
-    assert version_satisfies_constraint("3.11", ">", "3.11") is False
+def test_gt_equal_minor() -> None:
+    """A 3.11 pin satisfies >3.11, because 3.11.1 does; 3.11.0 itself does not (#485)."""
+    assert version_satisfies_constraint("3.11", ">", "3.11") is True
+    assert version_satisfies_constraint("3.11.0", ">", "3.11") is False
 
 
 def test_lte_satisfied() -> None:
@@ -113,9 +117,11 @@ def test_ne_satisfied() -> None:
     assert version_satisfies_constraint("3.12", "!=", "3.11") is True
 
 
-def test_ne_not_satisfied() -> None:
-    """Version 3.11 does not satisfy !=3.11."""
-    assert version_satisfies_constraint("3.11", "!=", "3.11") is False
+def test_ne_equal_minor() -> None:
+    """!=3.11 excludes only 3.11.0; !=3.11.* excludes every 3.11 release (#485)."""
+    assert version_satisfies_constraint("3.11", "!=", "3.11") is True
+    assert version_satisfies_constraint("3.11.0", "!=", "3.11") is False
+    assert version_satisfies_constraint("3.11", "!=", "3.11.*") is False
 
 
 def test_compatible_release_satisfied() -> None:
@@ -177,10 +183,10 @@ def test_reads_version(tmp_path: Path) -> None:
     assert get_python_version_file(tmp_path) == "3.12"
 
 
-def test_extracts_major_minor(tmp_path: Path) -> None:
-    """Extracts major.minor from full version."""
+def test_keeps_the_patch_number(tmp_path: Path) -> None:
+    """A full version is read whole, since its patch number can decide the verdict (#485)."""
     (tmp_path / ".python-version").write_text("3.12.1\n")
-    assert get_python_version_file(tmp_path) == "3.12"
+    assert get_python_version_file(tmp_path) == "3.12.1"
 
 
 def test_missing_file_returns_none(tmp_path: Path) -> None:
@@ -438,6 +444,21 @@ def test_compound_specifier_upper_bound_violated(tmp_path: Path) -> None:
         ("3.11", "<3.11.0", False),
         ("3.10", ">=3.11.2", False),
         ("3.12", ">=3.11.2", True),
+        # A patch number on the pin is compared exactly (#485).
+        ("3.11.2", ">=3.11.4", False),
+        ("3.11.9", "<3.11.5", False),
+        ("3.11.4", ">=3.11.4,<3.12", True),
+        ("3.12.4", "<=3.12", False),
+        ("3.12.4", "==3.12.*", True),
+        ("3.11", ">3.11", True),
+        ("3.11", "!=3.11", True),
+        ("3.11", "!=3.11.*", False),
+        # One release has to satisfy every clause, not one release per clause.
+        ("3.11", ">3.11.4,<3.11.4", False),
+        ("3.11", ">3.11.4,<3.11.6", True),
+        # A bound may name the major version alone.
+        ("3.11", ">=3.8,<4", True),
+        ("3.11", "<3", False),
     ],
 )
 def test_patch_level_clauses(tmp_path: Path, pinned: str, specifier: str, consistent: bool) -> None:
@@ -734,9 +755,9 @@ def test_property_ge_is_mirror_of_le(a_maj: int, a_min: int, b_maj: int, b_min: 
 
 
 @given(_components, _components, _components, _components)
-def test_property_gt_is_mirror_of_lt(a_maj: int, a_min: int, b_maj: int, b_min: int) -> None:
-    """Mirror identity: a > b holds exactly when b < a."""
-    a, b = _version_str(a_maj, a_min), _version_str(b_maj, b_min)
+def test_property_gt_is_mirror_of_lt(a_min: int, a_patch: int, b_min: int, b_patch: int) -> None:
+    """Mirror identity for exact pins: a > b holds exactly when b < a."""
+    a, b = f"3.{a_min}.{a_patch}", f"3.{b_min}.{b_patch}"
     assert version_satisfies_constraint(a, ">", b) == version_satisfies_constraint(b, "<", a)
 
 
@@ -748,9 +769,9 @@ def test_property_ge_negates_lt(a_maj: int, a_min: int, b_maj: int, b_min: int) 
 
 
 @given(_components, _components, _components, _components)
-def test_property_eq_negates_ne(a_maj: int, a_min: int, b_maj: int, b_min: int) -> None:
-    """Equality is exactly the negation of inequality (== versus !=)."""
-    a, b = _version_str(a_maj, a_min), _version_str(b_maj, b_min)
+def test_property_eq_negates_ne(a_min: int, a_patch: int, b_min: int, b_patch: int) -> None:
+    """For exact pins, equality is exactly the negation of inequality (== versus !=)."""
+    a, b = f"3.{a_min}.{a_patch}", f"3.{b_min}.{b_patch}"
     assert version_satisfies_constraint(a, "==", b) != version_satisfies_constraint(a, "!=", b)
 
 
@@ -775,3 +796,28 @@ def test_property_unknown_operator_is_permissive(a_maj: int, a_min: int, b_maj: 
     """Unrecognised operators are accepted permissively (documented behaviour)."""
     a, b = _version_str(a_maj, a_min), _version_str(b_maj, b_min)
     assert version_satisfies_constraint(a, "?!", b) is True
+
+
+# Small numbers, so that pins and bounds collide often enough to test the edges.
+_small = st.integers(min_value=0, max_value=4)
+_bound = st.one_of(
+    st.builds("{}.{}".format, st.integers(2, 4), _small),
+    st.builds("{}.{}.{}".format, st.integers(2, 4), _small, _small),
+)
+_clause = st.one_of(
+    st.builds("{}{}".format, st.sampled_from([">=", ">", "<=", "<", "==", "!=", "~="]), _bound),
+    st.builds("{}{}.*".format, st.sampled_from(["==", "!="]), _bound),
+    st.builds("{}{}".format, st.sampled_from([">=", ">", "<=", "<", "==", "!="]), st.integers(2, 4)),
+)
+
+
+@settings(max_examples=500, deadline=None)
+@given(_small, st.none() | _small, st.lists(_clause, min_size=1, max_size=3))
+def test_property_verdict_agrees_with_packaging(minor: int, patch_number: int | None, clauses: list[str]) -> None:
+    """The verdict is the one packaging gives, for the pin or for any of its patches (#485)."""
+    specifier = SpecifierSet(",".join(clauses))
+    # Bounds stop at patch 4, so nothing changes beyond patch 5.
+    patches = range(6) if patch_number is None else [patch_number]
+    expected = any(specifier.contains(f"3.{minor}.{number}") for number in patches)
+    pin = f"3.{minor}" if patch_number is None else f"3.{minor}.{patch_number}"
+    assert _satisfies_all(pin, _parse_specifier(",".join(clauses))) is expected

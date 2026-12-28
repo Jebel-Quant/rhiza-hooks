@@ -245,6 +245,17 @@ def test_toolchain_above_msrv_is_consistent(tmp_path: Path) -> None:
     assert check_version_consistency(tmp_path) == []
 
 
+@pytest.mark.parametrize(
+    ("channel", "msrv", "consistent"),
+    [("1.72", "1.72.1", True), ("1.72.0", "1.72.1", False), ("1.71", "1.72.1", False), ("1.73", "1.72.1", True)],
+)
+def test_two_part_channel_means_its_latest_patch(tmp_path: Path, channel: str, msrv: str, consistent: bool) -> None:
+    """Rustup resolves ``1.72`` to 1.72.1, so it meets that MSRV; ``1.72.0`` does not (#485)."""
+    _write(tmp_path, "rust-toolchain.toml", f'[toolchain]\nchannel = "{channel}"\n')
+    _write(tmp_path, "Cargo.toml", f'[package]\nrust-version = "{msrv}"\n')
+    assert (check_version_consistency(tmp_path) == []) is consistent
+
+
 def test_toolchain_below_msrv_is_reported(tmp_path: Path) -> None:
     """A toolchain older than the MSRV cannot build the crate."""
     _write(tmp_path, "rust-toolchain.toml", '[toolchain]\nchannel = "1.70.0"\n')

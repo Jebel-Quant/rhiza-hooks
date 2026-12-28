@@ -191,7 +191,7 @@ Ensures Python version is consistent between `.python-version` and `pyproject.to
 **Troubleshooting:**
 
 - Keep `.python-version` aligned with `project.requires-python` in `pyproject.toml`.
-- If ranges are used (for example `>=3.11`), ensure the `.python-version` value satisfies that range exactly.
+- If ranges are used (for example `>=3.11`), ensure the `.python-version` value satisfies that range. Versions compare as PEP 440 defines: `3.11` stands for any 3.11 release and passes when one of them satisfies the whole range, while `3.11.2` is compared exactly. So `3.12.4` does not satisfy `<=3.12` or `==3.12`; write `<3.13` or `==3.12.*` instead.
 
 #### `check-rust-version-consistency`
 
@@ -207,7 +207,7 @@ The hook enforces three relationships:
 2. `[package] rust-version` and `[workspace.package] rust-version` declare the same MSRV (when both are present).
 3. The pinned toolchain is **not older** than the declared MSRV — a pin below the MSRV cannot build the crate.
 
-Named channels (`stable`, `beta`, `nightly`, `nightly-2024-01-01`) carry no version number and are accepted without comparison. Trailing zeros are insignificant, so `1.75` and `1.75.0` are the same version. A repository with none of these files passes, so the hook is harmless in a polyglot monorepo.
+Named channels (`stable`, `beta`, `nightly`, `nightly-2024-01-01`) carry no version number and are accepted without comparison. Trailing zeros are insignificant, so `1.75` and `1.75.0` are the same version. The one exception is a two-part channel checked against the MSRV: rustup resolves `1.72` to its latest patch release, so it satisfies an MSRV of `1.72.1`. A repository with none of these files passes, so the hook is harmless in a polyglot monorepo.
 
 **Triggers on:** Changes to `rust-toolchain`, `rust-toolchain.toml`, or `Cargo.toml`
 
