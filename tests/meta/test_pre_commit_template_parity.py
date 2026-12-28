@@ -33,14 +33,12 @@ report exactly where it is actionable: when someone bumps ``ref:`` and re-syncs.
 
 from __future__ import annotations
 
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import pytest
 import yaml
+from _template_fetch import fetch
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _OUR_CONFIG = _REPO_ROOT / ".pre-commit-config.yaml"
@@ -93,23 +91,11 @@ def _pinned_template() -> tuple[str, str]:
 def _fetch_template_config(repository: str, ref: str) -> dict[str, Any]:
     """Fetch and parse the template's ``.pre-commit-config.yaml`` at ``ref``.
 
-    Skips the test on a transport failure — an offline machine cannot tell a healthy
-    repository from a broken one. An HTTP error is *not* skipped: a 404 means the pinned
-    ref or the path is wrong, which is a real finding about this repo's configuration.
+    ``_template_fetch`` decides which failures skip and which are findings: a 404 means
+    the pinned ref or the path is wrong, and fails.
     """
     url = f"https://raw.githubusercontent.com/{repository}/{ref}/.pre-commit-config.yaml"
-    # The scheme is fixed by the literal prefix above, but `repository` and `ref` are read
-    # from a file, so bandit sees a computed URL and cannot rule out `file:` or a custom
-    # scheme (B310). Re-assert it, which is what makes the suppression below true rather
-    # than merely quiet.
-    assert urlparse(url).scheme == "https", f"refusing to fetch a non-https URL: {url}"
-    try:
-        with urllib.request.urlopen(url, timeout=_FETCH_TIMEOUT_SECONDS) as response:  # nosec B310
-            content = response.read()
-    except urllib.error.HTTPError as exc:  # pragma: no cover - needs a bad pin to reach
-        pytest.fail(f"HTTP {exc.code} fetching {url}: the pinned ref or the path is wrong")
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        pytest.skip(f"cannot reach {url} ({exc}); network-dependent parity check skipped")
+    content = fetch(url, what="the template's pre-commit config", timeout=_FETCH_TIMEOUT_SECONDS)
 
     parsed = yaml.safe_load(content)
     assert isinstance(parsed, dict), f"template config at {ref} is not a mapping"
