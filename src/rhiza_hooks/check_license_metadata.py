@@ -121,8 +121,15 @@ def _missing_declaration(project: dict[str, Any], expression: str | None, classi
 
     ``"license" not in project`` is checked as well as the two accessors, so a table
     form (``license = {file = "LICENSE"}``) — which is a declaration, just not an
-    SPDX expression — is not reported as absent.
+    SPDX expression — is not reported as absent. Neither is a licence listed under
+    ``dynamic``, which the build backend supplies.
+
+    >>> _missing_declaration({"dynamic": ["license"]}, None, [])
+    []
     """
+    dynamic = project.get("dynamic")
+    if isinstance(dynamic, list) and "license" in dynamic:
+        return []
     if expression is None and not classifiers and "license" not in project:
         return ['pyproject.toml declares no license: add a PEP 639 license expression, e.g. license = "MIT".']
     return []
