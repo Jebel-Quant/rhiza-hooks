@@ -15,6 +15,9 @@ that), ``.go-version`` may not be below the ``go`` directive (the pinned
 toolchain could not build the module), and ``.go-version`` must name the same
 version as the ``toolchain`` directive when both are present.
 
+A two-part ``.go-version`` such as ``1.22`` stands for any 1.22 patch release, which is
+how both goenv and ``actions/setup-go`` resolve it, so it agrees with ``1.22.5``.
+
 Values that are not dotted-numeric (``toolchain default``, ``toolchain local``)
 carry no version number, so they are accepted without comparison. A leading
 ``go`` prefix (``go1.22.5``) is stripped before parsing.
@@ -37,6 +40,9 @@ GO_VERSION_FILE = ".go-version"
 # after the keyword, so a module path such as ``go.uber.org/zap v1.27.0`` inside
 # a require block never matches.
 _DIRECTIVE = re.compile(r"^(go|toolchain)\s+(\S+)")
+
+# A ``.go-version`` that names a minor version only. ``1.23rc1`` is one exact release.
+_MINOR_ONLY = re.compile(r"\d+\.\d+")
 
 
 def _normalize(value: str) -> str:
@@ -176,9 +182,32 @@ def _check_at_least(
     return [f"Go version mismatch: {source_label} is {source_value}, which is below {minimum_label} {minimum_value}"]
 
 
+def _covers(pinned: str | None, version: str | None) -> bool:
+    """Whether *pinned* names a minor version only and *version* is one of its releases.
+
+    >>> _covers("1.22", "1.22.5"), _covers("1.22", "1.23.0")
+    (True, False)
+
+    A full version or a pre-release is one release, so it covers no others:
+
+    >>> _covers("1.22.0", "1.22.5"), _covers("1.23rc1", "1.23.4")
+    (False, False)
+    """
+    if pinned is None or version is None or _MINOR_ONLY.fullmatch(pinned) is None:
+        return False
+    return (parse_version(version) or ())[:2] == parse_version(pinned)
+
+
+def _check_pin_reaches_go_directive(pinned: str | None, go_directive: str | None) -> list[str]:
+    """Report a ``.go-version`` with no release that satisfies the ``go`` directive."""
+    if _covers(pinned, go_directive):
+        return []
+    return _check_at_least(".go-version", pinned, "the go.mod go directive", go_directive)
+
+
 def _check_pin_matches_toolchain(pinned: str | None, toolchain: str | None) -> list[str]:
     """Report a disagreement between ``.go-version`` and the ``toolchain`` directive."""
-    if pinned is None or toolchain is None or same_version(pinned, toolchain):
+    if pinned is None or toolchain is None or same_version(pinned, toolchain) or _covers(pinned, toolchain):
         return []
     return [f"Go version mismatch: .go-version pins {pinned}, but the go.mod toolchain directive pins {toolchain}"]
 
@@ -202,7 +231,7 @@ def check_version_consistency(repo_root: Path) -> list[str]:
     # read as a flat list rather than a nest of presence guards.
     return [
         *_check_at_least("go.mod toolchain", toolchain, "the go.mod go directive", go_directive),
-        *_check_at_least(".go-version", pinned, "the go.mod go directive", go_directive),
+        *_check_pin_reaches_go_directive(pinned, go_directive),
         *_check_pin_matches_toolchain(pinned, toolchain),
     ]
 

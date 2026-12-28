@@ -304,6 +304,33 @@ def test_go_version_file_agrees_modulo_trailing_zero(tmp_path: Path) -> None:
     assert check_version_consistency(tmp_path) == []
 
 
+@pytest.mark.parametrize("go_mod", ["go 1.22.5\n", "go 1.21\ntoolchain go1.22.5\n"])
+def test_two_part_go_version_file_covers_its_patch_releases(tmp_path: Path, go_mod: str) -> None:
+    """``1.22`` means any 1.22 release, as goenv and setup-go resolve it (#502)."""
+    _write(tmp_path, "go.mod", go_mod)
+    _write(tmp_path, ".go-version", "1.22\n")
+    assert check_version_consistency(tmp_path) == []
+
+
+@pytest.mark.parametrize("pinned", ["1.21", "1.22.0", "1.22rc1"])
+def test_other_go_version_files_do_not_cover_a_later_patch(tmp_path: Path, pinned: str) -> None:
+    """An older minor, an exact release and a pre-release are still below 1.22.5 (#502)."""
+    _write(tmp_path, "go.mod", "go 1.22.5\n")
+    _write(tmp_path, ".go-version", f"{pinned}\n")
+    assert check_version_consistency(tmp_path) == [
+        f"Go version mismatch: .go-version is {pinned}, which is below the go.mod go directive 1.22.5"
+    ]
+
+
+def test_two_part_go_version_file_disagrees_with_another_minor(tmp_path: Path) -> None:
+    """A two-part pin still has to name the toolchain directive's minor version (#502)."""
+    _write(tmp_path, "go.mod", "go 1.21\ntoolchain go1.22.5\n")
+    _write(tmp_path, ".go-version", "1.23\n")
+    assert check_version_consistency(tmp_path) == [
+        "Go version mismatch: .go-version pins 1.23, but the go.mod toolchain directive pins 1.22.5"
+    ]
+
+
 def test_all_three_relationships_can_fail_together(tmp_path: Path) -> None:
     """Every violated relationship is reported, in declaration order."""
     _write(tmp_path, "go.mod", "go 1.23\ntoolchain go1.21.0\n")
