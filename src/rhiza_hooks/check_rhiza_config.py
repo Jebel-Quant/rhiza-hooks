@@ -41,19 +41,19 @@ def _load_config(filepath: Path) -> dict[str, Any] | list[str]:
     return [messages[result.kind]]
 
 
-def _written_names(raw_config: dict[str, Any]) -> dict[str, str]:
-    """Map each canonical key to the spelling the file uses, so errors can quote it.
+def _spellings(raw_config: dict[str, Any], canonical: str) -> list[str]:
+    """Return the keys in the file that spell the setting *canonical*, in file order.
 
-    >>> _written_names({"repository": "o/r", "template-branch": "v1"})
-    {'template-repository': 'repository', 'template-branch': 'template-branch'}
+    Values are checked under these keys rather than after normalization, which keeps only
+    the last spelling: the sync reads ``profiles`` and ``templates`` both, so neither may
+    hide the other. It also lets an error quote the key as written.
 
-    When a file holds both spellings the last one wins, as it does in
-    :func:`_config_schema.normalize_config`, so the name matches the value checked:
-
-    >>> _written_names({"templates": ["legal"], "profiles": []})
-    {'templates': 'profiles'}
+    >>> _spellings({"profiles": ["github-project"], "ref": "v1", "templates": ["legal"]}, "templates")
+    ['profiles', 'templates']
+    >>> _spellings({"ref": "v1"}, "template-repository")
+    []
     """
-    return {KEY_ALIASES.get(key, key): key for key in raw_config}
+    return [key for key in raw_config if KEY_ALIASES.get(key, key) == canonical]
 
 
 def _validate_required_keys(config: dict[str, Any]) -> list[str]:
@@ -150,16 +150,13 @@ def _is_repository(value: str) -> bool:
     return _FORGE_NAME.fullmatch(value) is not None
 
 
-def _validate_template_repository(config: dict[str, Any], name: str) -> list[str]:
-    """Validate the template-repository field, reporting it as *name*."""
-    errors = []
-    if "template-repository" in config:
-        repo = config["template-repository"]
-        if not isinstance(repo, str):
-            errors.append(f"{name} must be a string")
-        elif not _is_repository(repo):
-            errors.append(f"{name} should be in 'owner/repo' format, got: {repo}")
-    return errors
+def _validate_template_repository(name: str, value: Any) -> list[str]:
+    """Validate the value of the template-repository field, reporting it as *name*."""
+    if not isinstance(value, str):
+        return [f"{name} must be a string"]
+    if not _is_repository(value):
+        return [f"{name} should be in 'owner/repo' format, got: {value}"]
+    return []
 
 
 @dataclass(frozen=True)
@@ -197,11 +194,8 @@ _FIELD_RULES: tuple[_FieldRule, ...] = (
 _LIST_KEYS = ("include", "exclude", "templates", "profiles")
 
 
-def _validate_field(config: dict[str, Any], rule: _FieldRule, name: str) -> list[str]:
-    """Validate a single field, reported as *name*, against its rule (a no-op when the field is absent)."""
-    if rule.key not in config:
-        return []
-    value = config[rule.key]
+def _validate_field(name: str, value: Any, rule: _FieldRule) -> list[str]:
+    """Validate the value of a single field against its rule, reporting it as *name*."""
     if not isinstance(value, rule.types):
         return [f"{name} {rule.type_error}"]
     if rule.empty_error is not None and (not value or (isinstance(value, str) and not value.strip())):
@@ -212,8 +206,7 @@ def _validate_field(config: dict[str, Any], rule: _FieldRule, name: str) -> list
 def _validate_list_entries(config: dict[str, Any]) -> list[str]:
     """Report every list entry that is not a non-blank string.
 
-    Runs on the raw config, because normalization keeps only one of ``templates`` and
-    ``profiles`` while the sync reads both. A value that is not a list is left to
+    Runs on the raw config for the reason given in :func:`_spellings`. A value that is not a list is left to
     :func:`_validate_field`.
 
     >>> _validate_list_entries({"include": ["Makefile", 1], "profiles": [" "]})
@@ -250,16 +243,17 @@ def validate_rhiza_config(filepath: Path) -> list[str]:
     errors.extend(_validate_alias_conflicts(raw_config))
     errors.extend(_validate_list_entries(raw_config))
 
-    # Normalize aliases for subsequent validation
+    # Presence does not depend on the spelling, so check it with aliases resolved
     config = normalize_config(raw_config)
-    names = _written_names(raw_config)
-
-    # Validate all aspects
     errors.extend(_validate_required_keys(config))
     errors.extend(_validate_include_or_templates(config))
-    errors.extend(_validate_template_repository(config, names.get("template-repository", "template-repository")))
+
+    # Validate the value under every spelling in the file
+    for key in _spellings(raw_config, "template-repository"):
+        errors.extend(_validate_template_repository(key, raw_config[key]))
     for rule in _FIELD_RULES:
-        errors.extend(_validate_field(config, rule, names.get(rule.key, rule.key)))
+        for key in _spellings(raw_config, rule.key):
+            errors.extend(_validate_field(key, raw_config[key], rule))
 
     return errors
 

@@ -402,17 +402,25 @@ def test_errors_name_the_setting_as_written(temp_config, key, value, message):
     assert validate_rhiza_config(config) == [f"{canonical[key]} {message}"]
 
 
-@pytest.mark.parametrize("last", ["templates", "profiles"])
-def test_error_names_the_spelling_that_was_checked(temp_config, last):
-    """With both lists present the last one is checked, so it is the one named (#534)."""
-    first = "profiles" if last == "templates" else "templates"
-    config = temp_config(f"""
+@pytest.mark.parametrize("order", [("profiles", "templates"), ("templates", "profiles")])
+@pytest.mark.parametrize("wrong", ["profiles", "templates"])
+@pytest.mark.parametrize(("value", "message"), [("core", "must be a list"), ("[]", "list cannot be empty")])
+def test_profiles_and_templates_are_each_checked(temp_config, order, wrong, value, message):
+    """Neither list hides a mistake in the other, whichever comes first (#536)."""
+    lists = "\n".join(f"{key}: {value if key == wrong else '[legal]'}" for key in order)
+    config = temp_config(f"repository: owner/repo\nref: main\n{lists}")
+    assert validate_rhiza_config(config) == [f"{wrong} {message}"]
+
+
+def test_mistakes_in_both_profiles_and_templates_are_reported(temp_config):
+    """Each list is reported under its own name when both are wrong (#536)."""
+    config = temp_config("""
         repository: owner/repo
         ref: main
-        {first}: [core]
-        {last}: []
+        profiles: github-project
+        templates: []
     """)
-    assert validate_rhiza_config(config) == [f"{last} list cannot be empty"]
+    assert validate_rhiza_config(config) == ["profiles must be a list", "templates list cannot be empty"]
 
 
 @pytest.mark.parametrize("key", ["include", "exclude", "templates", "profiles"])
