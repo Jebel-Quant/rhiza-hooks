@@ -87,8 +87,8 @@ def _replace_name_lines(lines: list[str], expected_name: str) -> list[str]:
         return list(lines)
     scalar = json.dumps(expected_name, ensure_ascii=False)
     if isinstance(value, yaml.ScalarEvent) and value.style in ("|", ">"):
-        # A block scalar's span includes its final line break.
-        scalar += "\n"
+        # A block scalar's span includes its final line break, so put the same one back.
+        scalar += "\r\n" if text[: value.end_mark.index].endswith("\r\n") else "\n"
     replaced = text[: value.start_mark.index] + scalar + text[value.end_mark.index :]
     return replaced.splitlines(keepends=True)
 
@@ -96,15 +96,12 @@ def _replace_name_lines(lines: list[str], expected_name: str) -> list[str]:
 def _rewrite_workflow_name(filepath: str, expected_name: str) -> None:
     r"""Rewrite the top-level ``name:`` of a workflow file, preserving comments.
 
-    ``newline=""`` on the write is load-bearing. The read above is universal-newline,
-    so ``lines`` always holds ``\n`` regardless of what is on disk; without
-    ``newline=""`` the write would translate every one of them to ``os.linesep``, and
-    on Windows a one-line fix would land as a whole-file CRLF diff. Suppressing the
-    translation makes the hook's output a function of its input alone — identical bytes
-    on every platform, which is the only sane contract for a hook whose output gets
-    committed.
+    ``newline=""`` on both the read and the write turns off line-ending translation, so
+    a CRLF file keeps CRLF and an LF file keeps LF on every platform. Without it on the
+    read, every ending would come back as ``\n``; without it on the write, every ``\n``
+    would become ``os.linesep``. Either way a one-line fix would land as a whole-file diff.
     """
-    with open(filepath, encoding="utf-8") as f_read:
+    with open(filepath, encoding="utf-8", newline="") as f_read:
         lines = f_read.readlines()
     with open(filepath, "w", encoding="utf-8", newline="") as f_write:
         f_write.writelines(_replace_name_lines(lines, expected_name))

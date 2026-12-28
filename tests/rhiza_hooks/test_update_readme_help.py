@@ -158,10 +158,9 @@ def test_non_ascii_readme_round_trips_as_utf8(tmp_path: Path) -> None:
 def test_lf_line_endings_survive_the_rewrite(tmp_path: Path) -> None:
     r"""A README with LF endings keeps them outside the help block.
 
-    ``content`` comes back from a universal-newline read and ``help_output`` from a
-    text-mode subprocess, so ``new_content`` is all ``\n``; the write pins
-    ``newline=""`` so those stay ``\n`` instead of becoming ``os.linesep``. Without it
-    a help-block refresh rewrites every line ending in the README on Windows.
+    The write pins ``newline=""``, so ``\n`` stays ``\n`` instead of becoming
+    ``os.linesep``. Without it a help-block refresh rewrites every line ending in the
+    README on Windows.
 
     ``read_bytes`` is deliberate — ``read_text`` would translate CRLF back to LF and
     pass regardless. Only the Windows CI leg can fail this; the static half of the
@@ -175,6 +174,34 @@ def test_lf_line_endings_survive_the_rewrite(tmp_path: Path) -> None:
     assert readme.read_bytes() == (
         b"# Title\n\n<!-- MAKE_HELP_START -->\n```text\nhelp me\n```\n<!-- MAKE_HELP_END -->\n\nFooter\n"
     )
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (
+            b"# T\r\n<!-- MAKE_HELP_START -->\r\nold\r\n<!-- MAKE_HELP_END -->\r\nend\r\n",
+            b"# T\r\n<!-- MAKE_HELP_START -->\r\n```text\r\nhelp me\r\n```\r\n<!-- MAKE_HELP_END -->\r\nend\r\n",
+        ),
+        (
+            b"# T\r\n<!-- MAKE_HELP_START -->\nold\n<!-- MAKE_HELP_END -->\nend\r\n",
+            b"# T\r\n<!-- MAKE_HELP_START -->\n```text\nhelp me\n```\n<!-- MAKE_HELP_END -->\nend\r\n",
+        ),
+        (
+            b"<!-- MAKE_HELP_START --><!-- MAKE_HELP_END -->",
+            b"<!-- MAKE_HELP_START -->\n```text\nhelp me\n```\n<!-- MAKE_HELP_END -->",
+        ),
+    ],
+    ids=["crlf", "mixed", "no line ending"],
+)
+def test_crlf_line_endings_survive_the_rewrite(tmp_path: Path, before: bytes, after: bytes) -> None:
+    """Text outside the block keeps its endings, and the block matches its marker's line (#501)."""
+    readme = tmp_path / "README.md"
+    readme.write_bytes(before)
+
+    assert update_readme_with_help(readme, "help me\n") is True
+    assert readme.read_bytes() == after
+    assert update_readme_with_help(readme, "help me\n") is False
 
 
 @pytest.mark.parametrize("text", [r"match \d+", r"group \1", r"split on \n"])

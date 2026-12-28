@@ -46,10 +46,9 @@ def test_missing_prefix_updates_file(tmp_path: Path, capsys: pytest.CaptureFixtu
 def test_lf_line_endings_survive_the_rewrite(tmp_path: Path) -> None:
     r"""An LF workflow keeps LF endings on every line the rewrite did not touch.
 
-    ``_rewrite_workflow_name`` reads with universal newlines, so ``lines`` holds ``\n``
-    whatever is on disk; the write pins ``newline=""`` to stop Python translating those
-    back to ``os.linesep``. Without it, fixing one ``name:`` line reflows the entire
-    file to CRLF on Windows — a one-line fix landing as a whole-file diff.
+    ``_rewrite_workflow_name`` pins ``newline=""`` on the write, so Python does not
+    translate ``\n`` to ``os.linesep``. Without it, fixing one ``name:`` line reflows the
+    entire file to CRLF on Windows — a one-line fix landing as a whole-file diff.
 
     Asserting on ``read_bytes`` is what makes that visible: ``read_text`` translates the
     endings back on the way in and would pass either way. The assertion can only fail on
@@ -65,6 +64,25 @@ def test_lf_line_endings_survive_the_rewrite(tmp_path: Path) -> None:
     assert workflow.read_bytes() == (
         b'name: "(RHIZA) MY WORKFLOW"\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n'
     )
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (b"name: build\r\non: push\r\n", b'name: "(RHIZA) BUILD"\r\non: push\r\n'),
+        (b"name: >\r\n  build\r\n  it\r\non: push\r\n", b'name: "(RHIZA) BUILD IT"\r\non: push\r\n'),
+        (b"# note\r\nname: build\non: push\r\n", b'# note\r\nname: "(RHIZA) BUILD"\non: push\r\n'),
+    ],
+    ids=["plain", "folded", "mixed"],
+)
+def test_crlf_line_endings_survive_the_rewrite(tmp_path: Path, before: bytes, after: bytes) -> None:
+    """Each line keeps its own ending when the name is rewritten (#501)."""
+    workflow = tmp_path / "workflow.yml"
+    workflow.write_bytes(before)
+
+    assert check_file(str(workflow)) is False
+    assert workflow.read_bytes() == after
+    assert check_file(str(workflow)) is True
 
 
 def test_missing_name_field_returns_false(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
