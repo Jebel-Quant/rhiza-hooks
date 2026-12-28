@@ -157,7 +157,6 @@ repos:
         language: script
         files: (^\.python-version$|^pyproject\.toml$)
         pass_filenames: false
-        always_run: true
 
       - id: check-rust-version-consistency
         name: Check Rust version consistency
