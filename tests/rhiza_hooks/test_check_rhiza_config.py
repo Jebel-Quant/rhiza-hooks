@@ -11,7 +11,10 @@ from textwrap import dedent
 from typing import TYPE_CHECKING
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
+from rhiza_hooks._config_schema import KEY_ALIASES, VALID_KEYS
 from rhiza_hooks.check_rhiza_config import (
     _FieldRule,
     main,
@@ -781,3 +784,29 @@ class Test_FieldRule:  # noqa: N801  # name mandated by check_test_layout.py (mi
         assert rule.empty_error == "list cannot be empty"
         with pytest.raises(dataclasses.FrozenInstanceError):
             rule.key = "other"  # type: ignore[misc]
+
+
+# --------------------------------------------------------------------------- #
+# Property: the order of the settings never matters (#539)
+# --------------------------------------------------------------------------- #
+_settings = st.dictionaries(
+    st.sampled_from(sorted(VALID_KEYS | set(KEY_ALIASES) | {"unknown"})),
+    st.sampled_from(["owner/repo", "v1.0.0", " ", 1, None, [], ["legal"], [1], {"a": 1}]),
+    max_size=8,
+)
+
+
+@settings(max_examples=300, deadline=None)
+@given(data=st.data(), config=_settings)
+def test_property_order_of_settings_does_not_matter(tmp_path_factory, data, config):
+    """Reordering ``template.yml`` never changes which errors are reported.
+
+    #536 broke this: of ``profiles`` and ``templates``, only the last was checked.
+    """
+    reordered = dict(data.draw(st.permutations(list(config.items()))))
+    path = tmp_path_factory.getbasetemp() / "template.yml"
+    reports = []
+    for settings_in_order in (config, reordered):
+        path.write_text(json.dumps(settings_in_order), encoding="utf-8")
+        reports.append(sorted(validate_rhiza_config(path)))
+    assert reports[0] == reports[1]
