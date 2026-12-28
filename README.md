@@ -112,7 +112,7 @@ Validates the `.rhiza/template.yml` configuration file to ensure:
 - No unknown keys are present
 - No setting is given under both its alias and its canonical name, such as `ref` and `template-branch`
 - The `include` list (if present) is not empty
-- The `templates` list (or alias `profiles`, if present) is not empty
+- The `templates` and `profiles` lists (if present) are not empty; each is checked when both are set
 - Every entry in `include`, `exclude`, `templates` and `profiles` is a non-empty string
 - The `ref` (or `template-branch`) and, if present, the `language` key are non-empty strings; spaces alone count as empty
 
