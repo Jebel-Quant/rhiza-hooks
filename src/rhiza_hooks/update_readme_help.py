@@ -107,12 +107,20 @@ def update_readme_with_help(readme_path: Path, help_output: str) -> bool:
         print(f"Warning: {readme_path} not found, skipping update", file=sys.stderr)
         return False
 
-    content = readme_path.read_text(encoding="utf-8")
+    try:
+        content = readme_path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as e:
+        print(f"Error: {readme_path} is not valid UTF-8, skipping update: {e}", file=sys.stderr)
+        return False
 
     # Check if markers exist
     if START_MARKER not in content or END_MARKER not in content:
         # No markers, nothing to update
         return False
+
+    if help_output and not help_output.endswith("\n"):
+        # A closing fence only counts on a line of its own.
+        help_output += "\n"
 
     # Build the new content between markers
     # ```text rather than a bare fence. The block holds `make help` output -- a rendered

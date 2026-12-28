@@ -213,6 +213,34 @@ def test_missing_file_returns_false(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert capsys.readouterr().err == f"Warning: {readme} not found, skipping update\n"
 
 
+def test_undecodable_readme_is_reported_and_left_alone(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A README that is not UTF-8 gives a one-line message, not a traceback (#500)."""
+    readme = tmp_path / "README.md"
+    original = b"caf\xe9\n<!-- MAKE_HELP_START -->\nold\n<!-- MAKE_HELP_END -->\n"
+    readme.write_bytes(original)
+
+    assert update_readme_with_help(readme, "help me\n") is False
+
+    err = capsys.readouterr().err
+    assert err.startswith(f"Error: {readme} is not valid UTF-8, skipping update: ")
+    assert err.count("\n") == 1
+    assert readme.read_bytes() == original
+
+
+@pytest.mark.parametrize(("help_output", "body"), [("help me", "help me\n"), ("help me\n", "help me\n"), ("", "")])
+def test_closing_fence_is_on_its_own_line(tmp_path: Path, help_output: str, body: str) -> None:
+    """Help output without a final newline still leaves the code block closed (#500)."""
+    readme = tmp_path / "README.md"
+    readme.write_text("<!-- MAKE_HELP_START -->\nold\n<!-- MAKE_HELP_END -->\n", encoding="utf-8")
+
+    assert update_readme_with_help(readme, help_output) is True
+
+    assert readme.read_text(encoding="utf-8") == (
+        f"<!-- MAKE_HELP_START -->\n```text\n{body}```\n<!-- MAKE_HELP_END -->\n"
+    )
+    assert update_readme_with_help(readme, help_output) is False
+
+
 def test_no_change_returns_false(tmp_path: Path) -> None:
     """Returns False when content hasn't changed."""
     readme = tmp_path / "README.md"
