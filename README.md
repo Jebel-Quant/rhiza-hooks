@@ -280,7 +280,7 @@ The check is path-based: `template.lock` records paths, not content hashes. A re
 **Troubleshooting:**
 
 - To change a managed file, change it upstream in the template repository, cut a release, bump `ref:` in `.rhiza/template.yml` and re-sync.
-- To take permanent local ownership of one, add it to `exclude:` in `.rhiza/template.yml`. That is the durable fix; `--allow` is not.
+- To take permanent local ownership of one, add it to `exclude:` in `.rhiza/template.yml`. A directory entry such as `docs/` covers every file under it. That is the durable fix; `--allow` is not.
 - A `rhiza sync` commit legitimately rewrites managed files wholesale. Bypass the hook for it with `SKIP=check-managed-files git commit ...`.
 
 #### `check-license-metadata`

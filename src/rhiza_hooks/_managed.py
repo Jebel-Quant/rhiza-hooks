@@ -40,6 +40,26 @@ def _string_list(data: dict[Any, Any], key: str) -> set[str]:
     return {str(item) for item in value}
 
 
+def _is_excluded(path: str, excludes: set[str]) -> bool:
+    """Whether an ``exclude:`` entry names *path* or a directory above it.
+
+    Entries are tidied and matched the way the sync does it, so that the two agree on
+    who owns a file: a leading ``./`` and a trailing ``/`` are optional.
+
+    >>> _is_excluded("docs/index.md", {"docs/"}), _is_excluded("docs/index.md", {"./docs"})
+    (True, True)
+    >>> _is_excluded("Makefile", {"./Makefile"})
+    True
+
+    A directory does not cover a sibling whose name merely starts the same way:
+
+    >>> _is_excluded("docsite/index.md", {"docs/"})
+    False
+    """
+    entries = {entry.strip().replace("\\", "/").removeprefix("./").rstrip("/") for entry in excludes}
+    return any(path == entry or path.startswith(f"{entry}/") for entry in entries if entry)
+
+
 def managed_paths(repo_root: Path) -> set[str]:
     """Return the repo-relative paths the template owns.
 
@@ -48,7 +68,7 @@ def managed_paths(repo_root: Path) -> set[str]:
 
     Returns:
         Paths listed in ``.rhiza/template.lock``'s ``files:`` block, minus those
-        the project excludes in ``.rhiza/template.yml``. Empty when the lock is
+        the project excludes in ``.rhiza/template.yml``, by file or by directory. Empty when the lock is
         missing or unusable — a repo that is managed but not yet synced owns
         everything, so callers then have nothing to enforce.
     """
@@ -59,7 +79,7 @@ def managed_paths(repo_root: Path) -> set[str]:
     config = load_yaml_mapping(repo_root / CONFIG_PATH)
     excluded = set() if isinstance(config, YamlFailure) else _string_list(config, "exclude")
 
-    return _string_list(lock, "files") - excluded
+    return {path for path in _string_list(lock, "files") if not _is_excluded(path, excluded)}
 
 
 def template_repository(repo_root: Path) -> str | None:
