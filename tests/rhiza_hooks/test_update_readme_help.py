@@ -153,6 +153,20 @@ def test_lf_line_endings_survive_the_rewrite(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize("text", [r"match \d+", r"group \1", r"split on \n"])
+def test_backslashes_in_help_are_inserted_verbatim(tmp_path: Path, text: str) -> None:
+    """Backslashes in the help text are not treated as regex replacement escapes (#466)."""
+    readme = tmp_path / "README.md"
+    readme.write_text("<!-- MAKE_HELP_START -->\nold\n<!-- MAKE_HELP_END -->\n", encoding="utf-8")
+
+    assert update_readme_with_help(readme, f"{text}\n") is True
+
+    assert readme.read_text(encoding="utf-8") == (
+        f"<!-- MAKE_HELP_START -->\n```text\n{text}\n```\n<!-- MAKE_HELP_END -->\n"
+    )
+    assert update_readme_with_help(readme, f"{text}\n") is False
+
+
 def test_no_markers_returns_false(tmp_path: Path) -> None:
     """File without markers is not modified."""
     readme = tmp_path / "README.md"
