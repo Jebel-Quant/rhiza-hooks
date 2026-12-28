@@ -24,18 +24,18 @@ spelling ``universal_newlines=True``), which decode a child's output with the pl
 encoding. Issue #484: ``make help`` output reached ``README.md`` as mojibake that way.
 
 **``newline=`` on writes.** A text-mode write with the default ``newline=None``
-translates every ``\n`` to ``os.linesep``. Since content reaches a write already
-LF-normalised — universal-newline reads and text-mode ``subprocess`` calls both hand back
-``\n`` — that turns an auto-fixing hook's one-line edit into a whole-file CRLF diff on
-Windows, against the ``end_of_line = lf`` this repo declares in ``.editorconfig``.
+translates every ``\n`` to ``os.linesep``. That turns an auto-fixing hook's one-line edit
+into a whole-file CRLF diff on Windows, against the ``end_of_line = lf`` this repo
+declares in ``.editorconfig``.
 Pinning ``newline=""`` makes a hook's output a function of its input alone: identical
 bytes on every platform. Issue #320; the two write sites it names are
 ``check_workflow_names._rewrite_workflow_name`` and
 ``update_readme_help.update_readme_with_help``.
 
 Reads are exempt from the ``newline=`` rule on purpose. A universal-newline read
-*normalises* to ``\n``, which is what the parsing code downstream wants; it is only the
-write side where the translation is unwanted.
+*normalises* to ``\n``, which is what code that only parses wants. The two sites above
+write back what they read, so they pass ``newline=""`` there too and keep a CRLF file
+CRLF (#501); ``test_crlf_line_endings_survive_the_rewrite`` covers that on any platform.
 
 This static check is the platform-independent half of #320. Its runtime counterparts
 (``test_lf_line_endings_survive_the_rewrite`` in ``test_check_workflow_names`` and

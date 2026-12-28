@@ -108,7 +108,10 @@ def update_readme_with_help(readme_path: Path, help_output: str) -> bool:
         return False
 
     try:
-        content = readme_path.read_text(encoding="utf-8")
+        # newline="" here and on the write below keeps the README's own line endings;
+        # translating either way would turn a new help block into a whole-file diff (#501).
+        with readme_path.open(encoding="utf-8", newline="") as f:
+            content = f.read()
     except UnicodeDecodeError as e:
         print(f"Error: {readme_path} is not valid UTF-8, skipping update: {e}", file=sys.stderr)
         return False
@@ -134,6 +137,10 @@ def update_readme_with_help(readme_path: Path, help_output: str) -> bool:
     # whole span between the markers, fence lines included, so a hand-added tag downstream is
     # overwritten by the next run.
     new_section = f"{START_MARKER}\n```text\n{help_output}```\n{END_MARKER}"
+    # The help output is all \n, so give the block the ending the marker's own line has.
+    line_end = re.search(re.escape(START_MARKER) + r"[^\r\n]*(\r\n|\n)", content)
+    if line_end is not None:
+        new_section = new_section.replace("\n", line_end.group(1))
 
     # Replace the content between markers
     pattern = re.compile(
@@ -145,10 +152,6 @@ def update_readme_with_help(readme_path: Path, help_output: str) -> bool:
     new_content = pattern.sub(lambda _: new_section, content)
 
     if new_content != content:
-        # newline="" suppresses the \n -> os.linesep translation. `content` came back
-        # from a universal-newline read and `help_output` from a text-mode subprocess,
-        # so `new_content` is all \n; without this the write would emit CRLF on Windows
-        # and reflow the entire README instead of just the help block.
         readme_path.write_text(new_content, encoding="utf-8", newline="")
         print(f"Updated {readme_path} with make help output", file=sys.stderr)
         return True
