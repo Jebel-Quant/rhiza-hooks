@@ -94,6 +94,10 @@ Embeds the output of `make help` into README.md between marker comments.
 
 **Troubleshooting:**
 
+<!-- Name the closing marker before the opening one here: this repo runs the hook on this
+file, and it would replace everything from an opening marker to the next closing one. -->
+
+- If your README isn't updated, check the markers. The hook needs a closing `<!-- MAKE_HELP_END -->` somewhere below an opening `<!-- MAKE_HELP_START -->`, and silently does nothing without both. Everything between them is replaced.
 - If `make` (or `make help`) is unavailable, this hook exits successfully and skips updates by design.
 
 ### Additional Utility Hooks
@@ -215,7 +219,7 @@ Named channels (`stable`, `beta`, `nightly`, `nightly-2024-01-01`) carry no vers
 **Troubleshooting:**
 
 - "the pinned toolchain must be at least the MSRV" means your `rust-toolchain*` channel is older than `rust-version` in `Cargo.toml`; raise the pin or lower the MSRV.
-- If you keep both `rust-toolchain` and `rust-toolchain.toml`, delete one — rustup only reads the `.toml` form, so the other silently drifts.
+- If you keep both `rust-toolchain` and `rust-toolchain.toml`, delete one — when both exist rustup uses the bare `rust-toolchain`, so the `.toml` file is silently ignored.
 - The hook only reads the repository-root `Cargo.toml`; MSRVs declared by individual workspace members are not compared.
 
 #### `check-go-version-consistency`

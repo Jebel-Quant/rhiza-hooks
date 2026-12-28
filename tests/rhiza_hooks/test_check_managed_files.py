@@ -204,6 +204,22 @@ def test_staged_managed_file_is_reported(git_repo):
     assert len(cmf.check_managed_files(["Makefile"], git_repo, set())) == 1
 
 
+def test_modified_non_ascii_managed_file_is_reported(git_repo):
+    """A managed path git would quote by default is still matched (#468)."""
+    path = "docs/é.md"
+    (git_repo / ".rhiza" / "template.lock").write_text(f"files:\n- {path}\n", encoding="utf-8")
+    (git_repo / "docs").mkdir()
+    (git_repo / path).write_text("before\n", encoding="utf-8")
+    _git(["add", "-A"], git_repo)
+    _git(["-c", "commit.gpgsign=false", "commit", "-m", "add docs"], git_repo)
+    assert cmf.check_managed_files([path], git_repo, set()) == []
+
+    (git_repo / path).write_text("after\n", encoding="utf-8")
+
+    assert cmf.modified_paths(git_repo) == {path}
+    assert len(cmf.check_managed_files([path], git_repo, set())) == 1
+
+
 def test_modified_paths_without_git_metadata(tmp_path: Path):
     """Outside a work tree git cannot answer, so the paths given are trusted as-is."""
     assert cmf.modified_paths(tmp_path) is None

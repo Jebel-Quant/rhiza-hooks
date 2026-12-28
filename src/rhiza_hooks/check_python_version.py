@@ -103,14 +103,13 @@ def _parse_specifier(requires_python: str) -> list[tuple[str, str]]:
     """Parse a (possibly compound) requires-python specifier into clauses.
 
     The specifier is split on commas and the leading ``operator`` +
-    ``major.minor`` is extracted from each clause, so ``">=3.11,<3.14"`` yields
-    ``[(">=", "3.11"), ("<", "3.14")]``. A clause with no operator defaults to
+    ``major.minor[.patch]`` is extracted from each clause, so ``">=3.11,<3.14"``
+    yields ``[(">=", "3.11"), ("<", "3.14")]``. A clause with no operator defaults to
     ``"=="``. Clauses that contain no recognizable ``major.minor`` version are
     skipped.
 
-    Note: only the ``major.minor`` of each clause is considered; patch-level and
-    wildcard parts (e.g. the ``.*`` in ``!=3.10.*``) are ignored, matching the
-    granularity of :func:`version_satisfies_constraint`.
+    Note: wildcard and pre-release parts (e.g. the ``.*`` in ``!=3.10.*``) are
+    ignored.
 
     Args:
         requires_python: The raw ``requires-python`` string from pyproject.toml.
@@ -120,7 +119,7 @@ def _parse_specifier(requires_python: str) -> list[tuple[str, str]]:
     """
     clauses: list[tuple[str, str]] = []
     for part in requires_python.split(","):
-        match = re.match(r"\s*([><=!~]+)?\s*(\d+\.\d+)", part)
+        match = re.match(r"\s*([><=!~]+)?\s*(\d+\.\d+(?:\.\d+)?)", part)
         if match is None:
             continue
         operator = match.group(1) or "=="  # Default to exact match if no operator
@@ -154,13 +153,25 @@ def get_pyproject_requires_python(repo_root: Path) -> list[tuple[str, str]] | No
     return clauses or None
 
 
+def _satisfies_patch_clause(pinned: tuple[int, int], operator: str, base: tuple[int, int], patch: int) -> bool:
+    """Whether some patch release of *pinned* satisfies ``<operator><base>.<patch>``.
+
+    A ``major.minor`` pin stands for any of its patch releases, so within the same
+    minor version only ``<X.Y.0`` rules out all of them. For any other minor version
+    the patch number is irrelevant, except that ``~=X.Y.Z`` never leaves ``X.Y``.
+    """
+    if pinned == base:
+        return operator != "<" or patch > 0
+    return operator != "~=" and _COMPARATORS[operator](pinned, base)
+
+
 def version_satisfies_constraint(version: str, operator: str, constraint_version: str) -> bool:
     """Check if a version satisfies a constraint.
 
     Args:
         version: The version to check (e.g., "3.12")
         operator: The comparison operator (e.g., ">=", "==")
-        constraint_version: The version in the constraint (e.g., "3.11")
+        constraint_version: The version in the constraint (e.g., "3.11" or "3.11.4")
 
     Returns:
         True if version satisfies the constraint
@@ -177,6 +188,14 @@ def version_satisfies_constraint(version: str, operator: str, constraint_version
     >>> version_satisfies_constraint("4.0", "~=", "3.11")
     False
 
+    A constraint naming a patch release is satisfied when any patch release of
+    *version* satisfies it:
+
+    >>> version_satisfies_constraint("3.11", "!=", "3.11.3")
+    True
+    >>> version_satisfies_constraint("3.12", "~=", "3.11.4")
+    False
+
     An operator this hook does not model is treated permissively rather than as a
     violation — the hook reports disagreements it is sure about, not everything it
     cannot parse:
@@ -188,7 +207,11 @@ def version_satisfies_constraint(version: str, operator: str, constraint_version
     if comparator is None:
         # Unknown operator: be permissive.
         return True
-    return comparator(parse_version(version), parse_version(constraint_version))
+    major, minor, *patch = constraint_version.split(".")
+    pinned, base = parse_version(version), parse_version(f"{major}.{minor}")
+    if patch:
+        return _satisfies_patch_clause(pinned, operator, base, int(patch[0]))
+    return comparator(pinned, base)
 
 
 def _format_specifier(clauses: list[tuple[str, str]]) -> str:

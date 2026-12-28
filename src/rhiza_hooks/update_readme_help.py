@@ -126,7 +126,9 @@ def update_readme_with_help(readme_path: Path, help_output: str) -> bool:
         re.escape(START_MARKER) + r".*?" + re.escape(END_MARKER),
         re.DOTALL,
     )
-    new_content = pattern.sub(new_section, content)
+    # A function, not the string itself: re.sub expands backslash escapes in a string
+    # replacement, so help text containing `\d` or `\n` would crash or be altered.
+    new_content = pattern.sub(lambda _: new_section, content)
 
     if new_content != content:
         # newline="" suppresses the \n -> os.linesep translation. `content` came back
