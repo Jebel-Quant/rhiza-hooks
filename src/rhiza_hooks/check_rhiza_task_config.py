@@ -43,6 +43,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from rhiza_hooks._cli import report_errors
 from rhiza_hooks._repo import find_repo_root
 from rhiza_hooks._toml import load_toml
 
@@ -214,10 +215,7 @@ def main(argv: list[str] | None = None) -> int:
 
     errors = check_rhiza_task_config(find_repo_root(), allow=args.allow)
 
-    for error in errors:
-        print(f"ERROR: {error}", file=sys.stderr)
-
-    return 1 if errors else 0
+    return report_errors(errors)
 
 
 if __name__ == "__main__":

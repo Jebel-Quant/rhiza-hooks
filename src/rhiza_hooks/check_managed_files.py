@@ -47,6 +47,7 @@ import subprocess  # nosec B404
 import sys
 from pathlib import Path
 
+from rhiza_hooks._cli import report_errors
 from rhiza_hooks._managed import CONFIG_PATH, managed_paths, template_repository
 from rhiza_hooks._repo import find_repo_root
 
@@ -189,15 +190,14 @@ def main(argv: list[str] | None = None) -> int:
     allowed = {repo_relative(path, repo_root) for path in args.allow}
     errors = check_managed_files(args.filenames, repo_root, allowed)
 
-    for error in errors:
-        print(f"ERROR: {error}", file=sys.stderr)
-    if errors:
+    exit_code = report_errors(errors)
+    if exit_code:
         print(
             "Bypass this hook for a sync commit with: SKIP=check-managed-files git commit ...",
             file=sys.stderr,
         )
 
-    return 1 if errors else 0
+    return exit_code
 
 
 if __name__ == "__main__":
