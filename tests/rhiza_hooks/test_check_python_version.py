@@ -215,6 +215,25 @@ def test_content_without_a_version_is_unspecified(tmp_path: Path, content: str) 
     assert get_python_version_file(tmp_path) is None
 
 
+@pytest.mark.parametrize(
+    "pin", ["miniconda3-4.7.12", "miniconda3-3.11-23.5.2-0", "anaconda3-2024.02-1", "graalpy-24.1.0"]
+)
+def test_distribution_version_is_not_a_python_version(tmp_path: Path, pin: str) -> None:
+    """A conda or GraalPy pin carries the distribution's version, so it is skipped (#523)."""
+    (tmp_path / ".python-version").write_text(f"{pin}\n")
+    (tmp_path / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.12,<4"\n')
+    assert get_python_version_file(tmp_path) is None
+    assert check_version_consistency(tmp_path) == []
+
+
+@pytest.mark.parametrize("pin", ["3.10", "pypy3.10", "pypy3.10-7.3.15", "cpython-3.10.4"])
+def test_interpreter_prefixed_pins_are_still_checked(tmp_path: Path, pin: str) -> None:
+    """PyPy and CPython pins do name a Python version (#523)."""
+    (tmp_path / ".python-version").write_text(f"{pin}\n")
+    (tmp_path / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.12,<4"\n')
+    assert len(check_version_consistency(tmp_path)) == 1
+
+
 def test_version_in_a_comment_line_is_ignored(tmp_path: Path) -> None:
     """The pin below a comment is checked, not a version the comment mentions (#499)."""
     (tmp_path / ".python-version").write_text("# was 3.9\n3.12\n")
