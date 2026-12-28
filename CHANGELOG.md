@@ -5,6 +5,66 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.1.0] - 2026-12-28
+
+### Upgrade note
+`check-rhiza-config` is stricter, so some `.rhiza/template.yml` files that pass on `v2.0.1` will fail on this version. It now rejects:
+
+- a `ref` made up only of spaces, or an entry in `include`, `exclude`, `templates` or `profiles` that is blank or not text (#516)
+- a `profiles` or `templates` value that is empty or not a list, even when the other one comes after it (#536)
+- a malformed repository, such as `a/` or `a b/c`, or the same setting under two names, such as both `ref` and `template-branch` (#488)
+
+### New Features
+- Support Python 3.15 (#463)
+
+### Bug Fixes
+- Write valid YAML when rewriting workflow names (#465) (#474)
+- Insert make help output verbatim in the README (#466) (#475)
+- Honour patch-level requires-python clauses (#467) (#476)
+- Report edits to managed files with non-ASCII paths (#468) (#477)
+- *(test)* Do not blame the template pin for a server error (#481)
+- Handle wrongly typed config values without a traceback (#469) (#482)
+- Decode make help output as UTF-8 (#484) (#491)
+- Report deleted and renamed managed files (#486) (#492)
+- Match directory excludes and ./ allow paths (#487) (#494)
+- Report malformed workflows and sources without a traceback (#483) (#495)
+- Reject malformed template repositories and duplicate keys (#488) (#496)
+- Compare Python and Rust pins at patch level (#485) (#497)
+- Ignore comment lines in .python-version (#499) (#506)
+- Handle non-UTF-8 READMEs and unterminated help output (#500) (#507)
+- Print missing-key errors in a stable order (#504) (#508)
+- Run the Python version hook only when its files change (#503) (#510)
+- Let a two-part .go-version cover its patch releases (#502) (#512)
+- Keep each file's line endings when autofixing (#501) (#511)
+- Accept a toolchain directive that names no version (#513) (#518)
+- Reject blank refs and non-text list entries in template.yml (#516) (#520)
+- Accept a dynamic licence with --require-license (#517) (#521)
+- Ignore comment lines in .go-version (#514) (#522)
+- Correct a misspelled workflow prefix instead of doubling it (#515) (#519)
+- Skip conda and GraalPy pins in the Python version hook (#523) (#524)
+- Skip miniforge, mambaforge and micropython pins (#525) (#526)
+- Name settings as written in check-rhiza-config errors (#534) (#535)
+- Check both profiles and templates in check-rhiza-config (#536) (#537)
+
+### Documentation
+- Correct rustup precedence and name the README markers (#470) (#478)
+- Refresh stale make.d and rhiza-task pin comments (#471) (#479)
+- Refresh stale tag claim and two docstrings (#489) (#493)
+
+### Maintenance
+- Chore(deps)(deps): bump the python-dependencies group with 2 updates (#458)
+- Update rhiza to v1.15.4 (#459)
+- Update rhiza to v1.17.0 (#460)
+- Chore(deps-dev)(deps-dev): bump types-pyyaml (#462)
+- Chore(deps-dev)(deps-dev): bump hypothesis (#461)
+- Define the template file paths once (#472) (#480)
+- Update rhiza to v1.18.0 (#473)
+- Share error reporting and parser setup across hooks (#490) (#498)
+- Make the shared padded helper public (#505) (#509)
+- Cover a workflow name after a nested block (#527) (#528)
+- Cover several changed managed files in one commit (#529) (#530)
+- Cover six hook behaviours that could break unnoticed (#531) (#532)
+
 ## [2.0.1] - 2026-12-20
 
 ### Bug Fixes
