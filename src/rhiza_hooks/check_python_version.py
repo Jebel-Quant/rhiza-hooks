@@ -33,7 +33,7 @@ _COMPARATORS: dict[str, Callable[[tuple[int, ...], tuple[int, ...]], bool]] = {
 def get_python_version_file(repo_root: Path) -> str | None:
     """Read Python version from .python-version file.
 
-    The first ``major.minor[.patch]`` anywhere in the file is used, so interpreter-prefixed
+    The first ``major.minor[.patch]`` outside a comment line is used, so interpreter-prefixed
     forms that uv and pyenv accept are checked too. Content naming no version at
     all — or that cannot be read as UTF-8 — is treated as unspecified, like a missing file.
 
@@ -65,7 +65,8 @@ def get_python_version_file(repo_root: Path) -> str | None:
         content = version_file.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return None
-    match = re.search(r"\d+\.\d+(?:\.\d+)?", content)
+    pins = "\n".join(line for line in content.splitlines() if not line.lstrip().startswith("#"))
+    match = re.search(r"\d+\.\d+(?:\.\d+)?", pins)
     return match.group(0) if match else None
 
 

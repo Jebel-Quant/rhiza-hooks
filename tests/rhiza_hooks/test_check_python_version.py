@@ -208,11 +208,19 @@ def test_extracts_version_after_interpreter_prefix(tmp_path: Path, content: str,
     assert get_python_version_file(tmp_path) == expected
 
 
-@pytest.mark.parametrize("content", ["system\n", "3\n", ""])
+@pytest.mark.parametrize("content", ["system\n", "3\n", "", "# was 3.9\n  # or 3.10\n"])
 def test_content_without_a_version_is_unspecified(tmp_path: Path, content: str) -> None:
     """Content naming no major.minor is treated like a missing file (issue #400)."""
     (tmp_path / ".python-version").write_text(content)
     assert get_python_version_file(tmp_path) is None
+
+
+def test_version_in_a_comment_line_is_ignored(tmp_path: Path) -> None:
+    """The pin below a comment is checked, not a version the comment mentions (#499)."""
+    (tmp_path / ".python-version").write_text("# was 3.9\n3.12\n")
+    (tmp_path / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.11"\n')
+    assert get_python_version_file(tmp_path) == "3.12"
+    assert check_version_consistency(tmp_path) == []
 
 
 def test_directory_as_version_file_is_unspecified(tmp_path: Path) -> None:
