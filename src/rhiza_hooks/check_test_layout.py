@@ -80,7 +80,8 @@ def _read_config(pyproject: Path) -> dict[str, object]:
     data = load_toml(pyproject)
     if data is None:
         return {}
-    section = data.get("tool", {}).get("check_test_layout", {})
+    tool = data.get("tool")
+    section = tool.get("check_test_layout") if isinstance(tool, dict) else None
     return section if isinstance(section, dict) else {}
 
 

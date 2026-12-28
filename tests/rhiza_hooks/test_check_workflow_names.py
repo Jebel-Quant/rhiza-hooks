@@ -78,6 +78,19 @@ def test_missing_name_field_returns_false(tmp_path: Path, capsys: pytest.Capture
     assert capsys.readouterr().err == f"Error: {workflow} missing 'name' field.\n"
 
 
+@pytest.mark.parametrize("name", ["123", "2024-01-01", "[a, b]", "0"])
+def test_non_string_name_is_reported(tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str) -> None:
+    """A name YAML does not read as a string is an error, and the file is left alone (#469)."""
+    workflow = tmp_path / "workflow.yml"
+    content = f"name: {name}\non: push\n"
+    workflow.write_text(content, encoding="utf-8")
+
+    assert check_file(str(workflow)) is False
+    err = capsys.readouterr().err
+    assert err.startswith(f"Error: {workflow} 'name' must be a string, got ")
+    assert workflow.read_text(encoding="utf-8") == content
+
+
 def test_invalid_yaml_returns_false(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Invalid YAML returns False with the exact error prefix."""
     workflow = tmp_path / "workflow.yml"

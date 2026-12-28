@@ -202,6 +202,13 @@ def test_read_config_section_not_a_table(tmp_path: Path) -> None:
     assert ctl._read_config(pyproject) == {}
 
 
+def test_read_config_tool_not_a_table(tmp_path: Path) -> None:
+    """``_read_config`` returns an empty dict when ``tool`` itself is not a table (#469)."""
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text('tool = "x"\n', encoding="utf-8")
+    assert ctl._read_config(pyproject) == {}
+
+
 def test_read_config_malformed_toml(tmp_path: Path) -> None:
     """``_read_config`` returns an empty dict for unparseable TOML."""
     pyproject = tmp_path / "pyproject.toml"

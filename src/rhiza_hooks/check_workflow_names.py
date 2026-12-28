@@ -131,8 +131,13 @@ def check_file(filepath: str) -> bool:
         return True
 
     name = content.get("name")
-    if not name:
+    if name is None or name == "":
         print(f"Error: {filepath} missing 'name' field.", file=sys.stderr)
+        return False
+    if not isinstance(name, str):
+        # e.g. an unquoted ``name: 123``. Not rewritten: str() of the parsed value need
+        # not be what the author typed (``name: on`` parses as True).
+        print(f"Error: {filepath} 'name' must be a string, got {name!r}. Quote it if it is one.", file=sys.stderr)
         return False
 
     expected_name = _expected_name(name)
