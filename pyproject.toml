@@ -86,6 +86,8 @@ pyyaml = "yaml"
 test = [
     "pytest>=9.2.0",
     "hypothesis>=6.170.14",
+    # Measures complexity for tests/meta/test_code_structure.py.
+    "radon>=6.0.1",
 ]
 # mypy, ruff, interrogate and pre-commit are deliberately absent: nothing resolves the
 # *tools* from the project environment. The rhiza-task CLI provisions each one in its own
