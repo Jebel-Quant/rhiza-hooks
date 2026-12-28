@@ -153,6 +153,19 @@ def _top_level_classes(path: Path) -> set[str]:
     return {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
 
 
+def _readable_classes(path: Path, errors: list[str]) -> set[str] | None:
+    """Return :func:`_top_level_classes` of *path*, or None after adding to *errors*.
+
+    One file that does not parse must not hide the violations in all the others.
+    ``ValueError`` is what Python 3.11 raises for a source containing null bytes.
+    """
+    try:
+        return _top_level_classes(path)
+    except (OSError, SyntaxError, ValueError) as exc:
+        errors.append(f"cannot parse {path}: {exc}")
+        return None
+
+
 def _source_modules(src: Path) -> list[Path]:
     """Return the source ``.py`` modules under *src* (ignoring dunder/conftest)."""
     return sorted(p for p in src.rglob("*.py") if p.name not in _IGNORED)
@@ -184,8 +197,11 @@ def _forward_violations(src: Path, tests: Path) -> list[str]:
         if not test_path.exists():
             errors.append(f"missing test file {test_path} for source module {module}")
             continue
-        test_classes = _top_level_classes(test_path)
-        for cls in sorted(_top_level_classes(module)):
+        test_classes = _readable_classes(test_path, errors)
+        source_classes = _readable_classes(module, errors)
+        if test_classes is None or source_classes is None:
+            continue
+        for cls in sorted(source_classes):
             if f"Test{cls}" not in test_classes:
                 errors.append(f"missing class Test{cls} in {test_path} for class {cls} in {module}")
     return errors
@@ -205,8 +221,11 @@ def _orphan_violations(src: Path, tests: Path, exempt: set[str], exempt_files: s
         if not source_path.exists():
             errors.append(f"orphan test file {test_file} (no source module {source_path})")
             continue
-        source_classes = _top_level_classes(source_path)
-        for cls in sorted(_top_level_classes(test_file)):
+        source_classes = _readable_classes(source_path, errors)
+        test_classes = _readable_classes(test_file, errors)
+        if source_classes is None or test_classes is None:
+            continue
+        for cls in sorted(test_classes):
             if cls.startswith("Test") and cls[len("Test") :] not in source_classes:
                 errors.append(
                     f"orphan test class {cls} in {test_file} (no class {cls[len('Test') :]} in {source_path})"
@@ -219,13 +238,15 @@ def check(src: Path, tests: Path, config: Mapping[str, object] | None = None) ->
 
     The two directions are independent passes — see :func:`_forward_violations`
     and :func:`_orphan_violations` — and this is their concatenation, forward
-    first so a missing test file is reported before its knock-on orphans.
+    first so a missing test file is reported before its knock-on orphans. A file that
+    cannot be parsed is met by both passes but listed once.
     """
     config = config or {}
-    return [
+    errors = [
         *_forward_violations(src, tests),
         *_orphan_violations(src, tests, _exempt_dirs(config), _exempt_files(config)),
     ]
+    return list(dict.fromkeys(errors))
 
 
 def main(argv: list[str] | None = None) -> int:

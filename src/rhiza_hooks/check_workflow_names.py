@@ -119,12 +119,18 @@ def check_file(filepath: str) -> bool:
     Returns:
         bool: True if file is correct, False if it was updated or has errors.
     """
-    with open(filepath, encoding="utf-8") as f:
-        try:
-            content = yaml.safe_load(f)
-        except yaml.YAMLError as exc:
-            print(f"Error parsing YAML {filepath}: {exc}", file=sys.stderr)
-            return False
+    try:
+        with open(filepath, encoding="utf-8") as f:
+            text = f.read()
+        content = yaml.safe_load(text)
+    except OSError as exc:
+        print(f"Error reading {filepath}: {exc}", file=sys.stderr)
+        return False
+    except (yaml.YAMLError, ValueError, OverflowError) as exc:
+        # ValueError covers bytes that are not UTF-8. PyYAML also raises it, or
+        # OverflowError, on some malformed escapes; see :mod:`rhiza_hooks._yaml`.
+        print(f"Error parsing YAML {filepath}: {exc}", file=sys.stderr)
+        return False
 
     if not isinstance(content, dict):
         # Empty file or not a dict
@@ -144,6 +150,17 @@ def check_file(filepath: str) -> bool:
 
     if name == expected_name:
         return True
+
+    value = _find_name_value(text)
+    if isinstance(value, yaml.ScalarEvent) and value.anchor is not None:
+        # Rewriting the value would drop the anchor and break every alias to it, while
+        # keeping it would change what those aliases expand to. Leave that to the author.
+        print(
+            f"Error: {filepath} 'name' carries the YAML anchor &{value.anchor}, so it is not rewritten. "
+            f"Remove the anchor or set the name to '{expected_name}' yourself.",
+            file=sys.stderr,
+        )
+        return False
 
     print(f"Updating {filepath}: name '{name}' -> '{expected_name}'", file=sys.stderr)
     _rewrite_workflow_name(filepath, expected_name)
