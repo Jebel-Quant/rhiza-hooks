@@ -26,13 +26,16 @@ def get_make_help_output() -> str | None:
     """Run 'make help' and capture the output.
 
     Returns:
-        The output from 'make help', or None if the command fails.
+        The output from 'make help', or None if the command fails or prints
+        something that is not UTF-8.
     """
     try:
         result = subprocess.run(  # nosec B603 B607
             ["make", "help"],  # noqa: S607
             capture_output=True,
-            text=True,
+            # Not text=True: that decodes with the platform's locale, which garbles or rejects
+            # non-ASCII help text wherever the locale is not UTF-8 (#484).
+            encoding="utf-8",
             check=True,
             timeout=30,
         )
@@ -44,6 +47,9 @@ def get_make_help_output() -> str | None:
         return None
     except FileNotFoundError:
         print("Error: 'make' command not found", file=sys.stderr)
+        return None
+    except UnicodeDecodeError as e:
+        print(f"Error: 'make help' output is not valid UTF-8: {e}", file=sys.stderr)
         return None
     else:
         return result.stdout

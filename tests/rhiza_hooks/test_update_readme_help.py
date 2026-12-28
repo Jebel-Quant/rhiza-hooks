@@ -33,7 +33,7 @@ def test_success() -> None:
         mock_run.assert_called_once_with(
             ["make", "help"],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             check=True,
             timeout=30,
         )
@@ -71,6 +71,30 @@ def test_file_not_found(capsys: pytest.CaptureFixture[str]) -> None:
         result = get_make_help_output()
         assert result is None
         assert capsys.readouterr().err == "Error: 'make' command not found\n"
+
+
+def _emit_bytes(monkeypatch: pytest.MonkeyPatch, payload: bytes) -> None:
+    """Make the hook's subprocess call run a real child that prints *payload* verbatim."""
+    real_run = subprocess.run
+    child = [sys.executable, "-c", f"import sys; sys.stdout.buffer.write({payload!r})"]
+    monkeypatch.setattr(
+        "rhiza_hooks.update_readme_help.subprocess.run",
+        lambda _command, **kwargs: real_run(child, **kwargs),
+    )
+
+
+def test_non_ascii_output_is_decoded_as_utf8(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Non-ASCII help text survives whatever the platform's locale encoding is (#484)."""
+    monkeypatch.setattr("locale.getencoding", lambda: "cp1252")
+    _emit_bytes(monkeypatch, "café ✔\n".encode())
+    assert get_make_help_output() == "café ✔\n"
+
+
+def test_undecodable_output_is_reported(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Help output that is not UTF-8 skips the update with a message, not a traceback (#484)."""
+    _emit_bytes(monkeypatch, b"caf\xe9\n")
+    assert get_make_help_output() is None
+    assert capsys.readouterr().err.startswith("Error: 'make help' output is not valid UTF-8: ")
 
 
 def test_finds_git_dir(tmp_path: Path) -> None:
