@@ -112,6 +112,16 @@ def test_template_lock_ref_does_not_trigger_on_template_yml() -> None:
     assert not re.search(hook["files"], ".rhiza/template.yml")
 
 
+def test_managed_files_runs_on_a_deletion_only_commit() -> None:
+    """check-managed-files must run even when pre-commit has no file to pass it.
+
+    pre-commit drops deleted paths before matching, so without ``always_run`` a commit
+    that only deletes a template-owned file reports "no files to check" (#486).
+    """
+    hook = next(h for h in _manifest() if h["id"] == "check-managed-files")
+    assert hook["always_run"] is True
+
+
 # ---------------------------------------------------------------------------
 # End-to-end through pre-commit (issues #184, #295)
 # ---------------------------------------------------------------------------
@@ -172,8 +182,8 @@ _FIXTURE_FILES = {
 # The hooks whose `files:` patterns the fixture matches, and which must therefore
 # run and pass. The rest match nothing and are reported as Skipped.
 #
-# check-managed-files declares no `files:` at all, so it runs on every fixture file
-# and passes because the fixture has no .rhiza/template.lock: nothing is owned
+# check-managed-files is always_run and declares no `files:`, so it runs on every fixture
+# file and passes because the fixture has no .rhiza/template.lock: nothing is owned
 # upstream in a repo that was never synced.
 _EXPECTED_TO_RUN = frozenset(
     {

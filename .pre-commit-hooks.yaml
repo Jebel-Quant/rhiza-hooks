@@ -81,12 +81,16 @@
 ##@ Template-ownership and consistency hooks
 
 # No `files:` pattern: any staged file may be a template-owned one, and
-# pass_filenames hands this hook exactly the staged paths to test.
+# pass_filenames hands this hook the staged paths to test. pre-commit leaves deleted files
+# out of those, so the hook asks git for deletions itself, and always_run makes it run when a
+# commit contains nothing else. require_serial stops parallel batches each reporting them.
 - id: check-managed-files
   name: Check no template-owned file is modified
-  description: Refuses edits to files listed in .rhiza/template.lock, which the next sync overwrites
+  description: Refuses edits to and deletions of files listed in .rhiza/template.lock, which the next sync overwrites
   entry: check-managed-files
   language: python
+  always_run: true
+  require_serial: true
 
 - id: check-license-metadata
   name: Check license metadata is coherent
