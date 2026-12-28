@@ -104,6 +104,19 @@ def test_require_license_satisfied_by_table_form(tmp_path: Path) -> None:
     assert clm.check_license_metadata(tmp_path, require_license=True) == []
 
 
+def test_require_license_satisfied_by_dynamic(tmp_path: Path) -> None:
+    """A licence listed under ``dynamic`` is supplied by the build backend (#517)."""
+    _pyproject(tmp_path, 'dynamic = ["readme", "license"]')
+    assert clm.check_license_metadata(tmp_path, require_license=True) == []
+
+
+@pytest.mark.parametrize("dynamic", ['["readme"]', '"license"'])
+def test_other_dynamic_values_do_not_declare_a_license(tmp_path: Path, dynamic: str) -> None:
+    """Another dynamic field, or a value that is not a list, declares no licence (#517)."""
+    _pyproject(tmp_path, f"dynamic = {dynamic}")
+    assert len(clm.check_license_metadata(tmp_path, require_license=True)) == 1
+
+
 def test_missing_pyproject_passes(tmp_path: Path) -> None:
     """No pyproject.toml means nothing to check."""
     assert clm.check_license_metadata(tmp_path, require_license=True) == []

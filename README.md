@@ -298,7 +298,7 @@ Validating SPDX expression syntax is out of scope; the value here is the rule th
 
 | Flag | Default | Effect |
 | --- | --- | --- |
-| `--require-license` | off | Also fail when no licence is declared at all |
+| `--require-license` | off | Also fail when no licence is declared at all; `dynamic = ["license"]` counts as declaring one |
 
 **Usage:**
 
