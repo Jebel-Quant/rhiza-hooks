@@ -121,6 +121,12 @@ def test_parse_ignores_directive_on_later_line_of_block() -> None:
     assert parse_go_mod(text) == {"go": "1.22"}
 
 
+@pytest.mark.parametrize("directive", ["go", "toolchain"])
+def test_parse_ignores_a_directive_that_opens_a_block(directive: str) -> None:
+    """The opening parenthesis is never read as the directive's version (#531)."""
+    assert parse_go_mod(f"{directive} (\n\t1.22\n)\n") == {}
+
+
 def test_parse_detects_block_opened_with_trailing_comment() -> None:
     """``require ( // comment`` still opens a block.
 

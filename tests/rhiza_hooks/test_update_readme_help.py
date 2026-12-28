@@ -307,6 +307,19 @@ def test_main_no_makefile_returns_zero() -> None:
         assert result == 0
 
 
+def test_main_leaves_the_readme_alone_when_make_help_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no help output, the existing block stays rather than becoming ``None`` (#531)."""
+    readme = tmp_path / "README.md"
+    content = "<!-- MAKE_HELP_START -->\n```text\nold help\n```\n<!-- MAKE_HELP_END -->\n"
+    readme.write_text(content)
+    (tmp_path / ".git").mkdir()
+
+    monkeypatch.chdir(tmp_path)
+    with patch("rhiza_hooks.update_readme_help.get_make_help_output", return_value=None):
+        assert main([]) == 0
+    assert readme.read_text() == content
+
+
 def test_main_readme_updated_returns_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Returns 1 when README was updated."""
     readme = tmp_path / "README.md"
