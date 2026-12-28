@@ -124,14 +124,14 @@ def get_go_mod_directives(repo_root: Path) -> dict[str, str]:
 
 
 def get_go_version_file(repo_root: Path) -> str | None:
-    """Read the toolchain pin from ``.go-version``.
+    """Read the toolchain pin from ``.go-version``, ignoring comment lines as goenv does.
 
     Args:
         repo_root: Root directory of the repository.
 
     Returns:
         The normalized version string, or None if the file is missing,
-        unreadable, or empty.
+        unreadable, or holds nothing but comments and blank lines.
     """
     path = repo_root / GO_VERSION_FILE
     if not path.exists():
@@ -140,7 +140,8 @@ def get_go_version_file(repo_root: Path) -> str | None:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return None
-    return _normalize(text) or None
+    pin = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    return _normalize(pin) or None
 
 
 def _is_below(source_value: str | None, minimum_value: str | None) -> bool:
