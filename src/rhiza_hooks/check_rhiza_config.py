@@ -41,22 +41,38 @@ def _load_config(filepath: Path) -> dict[str, Any] | list[str]:
     return [messages[result.kind]]
 
 
+def _written_names(raw_config: dict[str, Any]) -> dict[str, str]:
+    """Map each canonical key to the spelling the file uses, so errors can quote it.
+
+    >>> _written_names({"repository": "o/r", "template-branch": "v1"})
+    {'template-repository': 'repository', 'template-branch': 'template-branch'}
+
+    When a file holds both spellings the last one wins, as it does in
+    :func:`_config_schema.normalize_config`, so the name matches the value checked:
+
+    >>> _written_names({"templates": ["legal"], "profiles": []})
+    {'templates': 'profiles'}
+    """
+    return {KEY_ALIASES.get(key, key): key for key in raw_config}
+
+
 def _validate_required_keys(config: dict[str, Any]) -> list[str]:
     """Validate required keys are present.
 
     >>> _validate_required_keys({"template-repository": "jebel-quant/rhiza", "template-branch": "v1.3.3"})
     []
     >>> _validate_required_keys({"template-repository": "jebel-quant/rhiza"})
-    ['Missing required key: template-branch']
+    ['Missing required key: template-branch (or ref)']
 
     Aliases are resolved before this runs (see :func:`_config_schema.normalize_config`),
     so a config spelling the key ``ref:`` reaches here already canonical.
     """
-    errors = []
-    for key in sorted(REQUIRED_KEYS):  # a set, whose own order varies between runs
-        if key not in config:
-            errors.append(f"Missing required key: {key}")
-    return errors
+    aliases = {canonical: alias for alias, canonical in KEY_ALIASES.items()}
+    return [
+        f"Missing required key: {key} (or {aliases[key]})"
+        for key in sorted(REQUIRED_KEYS)  # a set, whose own order varies between runs
+        if key not in config
+    ]
 
 
 def _validate_unknown_keys(config: dict[str, Any]) -> list[str]:
@@ -83,9 +99,9 @@ def _validate_unknown_keys(config: dict[str, Any]) -> list[str]:
 
 
 def _validate_include_or_templates(config: dict[str, Any]) -> list[str]:
-    """Ensure at least one of 'include' or 'templates' is present."""
+    """Ensure at least one of 'include', 'templates' or its alias 'profiles' is present."""
     if "include" not in config and "templates" not in config:
-        return ["At least one of 'include' or 'templates' must be present"]
+        return ["At least one of 'include', 'templates' or 'profiles' must be present"]
     return []
 
 
@@ -134,15 +150,15 @@ def _is_repository(value: str) -> bool:
     return _FORGE_NAME.fullmatch(value) is not None
 
 
-def _validate_template_repository(config: dict[str, Any]) -> list[str]:
-    """Validate template-repository field."""
+def _validate_template_repository(config: dict[str, Any], name: str) -> list[str]:
+    """Validate the template-repository field, reporting it as *name*."""
     errors = []
     if "template-repository" in config:
         repo = config["template-repository"]
         if not isinstance(repo, str):
-            errors.append("template-repository must be a string")
+            errors.append(f"{name} must be a string")
         elif not _is_repository(repo):
-            errors.append(f"template-repository should be in 'owner/repo' format, got: {repo}")
+            errors.append(f"{name} should be in 'owner/repo' format, got: {repo}")
     return errors
 
 
@@ -154,6 +170,8 @@ class _FieldRule:
     otherwise ``type_error`` is reported. If ``empty_error`` is set, a falsy value
     (empty list, empty string) or a blank string is rejected with that message. ``exclude`` permits
     ``None`` by including ``type(None)`` in its ``types``.
+
+    Both messages leave out the key, which is reported as the file spells it.
     """
 
     key: str
@@ -165,29 +183,29 @@ class _FieldRule:
 # Per-field rules sharing the "optional, type-checked, optionally non-empty" shape.
 # template-repository is validated separately because it needs an owner/repo format check.
 _FIELD_RULES: tuple[_FieldRule, ...] = (
-    _FieldRule("template-branch", (str,), "template-branch must be a string", "template-branch cannot be empty"),
-    _FieldRule("include", (list,), "include must be a list", "include list cannot be empty"),
-    _FieldRule("templates", (list,), "templates must be a list", "templates list cannot be empty"),
-    _FieldRule("exclude", (list, type(None)), "exclude must be a list or null"),
+    _FieldRule("template-branch", (str,), "must be a string", "cannot be empty"),
+    _FieldRule("include", (list,), "must be a list", "list cannot be empty"),
+    _FieldRule("templates", (list,), "must be a list", "list cannot be empty"),
+    _FieldRule("exclude", (list, type(None)), "must be a list or null"),
     # Type-checked but not enumerated: see the note on OPTIONAL_KEYS in _config_schema.
     # This catches `language: [go]` and an empty value; it does not police the spelling,
     # because this package is pinned and upstream may add a layer at any time.
-    _FieldRule("language", (str,), "language must be a string", "language cannot be empty"),
+    _FieldRule("language", (str,), "must be a string", "cannot be empty"),
 )
 
 # Every key holding a list, as written in the file.
 _LIST_KEYS = ("include", "exclude", "templates", "profiles")
 
 
-def _validate_field(config: dict[str, Any], rule: _FieldRule) -> list[str]:
-    """Validate a single field against its rule (a no-op when the field is absent)."""
+def _validate_field(config: dict[str, Any], rule: _FieldRule, name: str) -> list[str]:
+    """Validate a single field, reported as *name*, against its rule (a no-op when the field is absent)."""
     if rule.key not in config:
         return []
     value = config[rule.key]
     if not isinstance(value, rule.types):
-        return [rule.type_error]
+        return [f"{name} {rule.type_error}"]
     if rule.empty_error is not None and (not value or (isinstance(value, str) and not value.strip())):
-        return [rule.empty_error]
+        return [f"{name} {rule.empty_error}"]
     return []
 
 
@@ -234,13 +252,14 @@ def validate_rhiza_config(filepath: Path) -> list[str]:
 
     # Normalize aliases for subsequent validation
     config = normalize_config(raw_config)
+    names = _written_names(raw_config)
 
     # Validate all aspects
     errors.extend(_validate_required_keys(config))
     errors.extend(_validate_include_or_templates(config))
-    errors.extend(_validate_template_repository(config))
+    errors.extend(_validate_template_repository(config, names.get("template-repository", "template-repository")))
     for rule in _FIELD_RULES:
-        errors.extend(_validate_field(config, rule))
+        errors.extend(_validate_field(config, rule, names.get(rule.key, rule.key)))
 
     return errors
 

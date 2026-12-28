@@ -97,7 +97,7 @@ def test_missing_include_and_templates(temp_config):
         template-branch: main
     """)
     errors = validate_rhiza_config(config)
-    assert errors == ["At least one of 'include' or 'templates' must be present"]
+    assert errors == ["At least one of 'include', 'templates' or 'profiles' must be present"]
 
 
 def test_missing_required_keys(temp_config):
@@ -108,9 +108,9 @@ def test_missing_required_keys(temp_config):
           - Makefile
     """)
     errors = validate_rhiza_config(config)
-    assert "Missing required key: template-repository" in errors
+    assert "Missing required key: template-repository (or repository)" in errors
     # With include present, should not have the "include or templates" error
-    assert "At least one of 'include' or 'templates' must be present" not in errors
+    assert "At least one of 'include', 'templates' or 'profiles' must be present" not in errors
 
 
 def test_missing_required_keys_are_reported_in_a_stable_order(temp_config):
@@ -120,8 +120,8 @@ def test_missing_required_keys_are_reported_in_a_stable_order(temp_config):
           - Makefile
     """)
     assert validate_rhiza_config(config) == [
-        "Missing required key: template-branch",
-        "Missing required key: template-repository",
+        "Missing required key: template-branch (or ref)",
+        "Missing required key: template-repository (or repository)",
     ]
 
 
@@ -375,7 +375,44 @@ def test_blank_template_branch(temp_config, key):
         include:
           - Makefile
     """)
-    assert validate_rhiza_config(config) == ["template-branch cannot be empty"]
+    assert validate_rhiza_config(config) == [f"{key} cannot be empty"]
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        ("ref", '""', "cannot be empty"),
+        ("ref", "1", "must be a string"),
+        ("repository", "1", "must be a string"),
+        ("repository", "x", "should be in 'owner/repo' format, got: x"),
+        ("profiles", "x", "must be a list"),
+        ("profiles", "[]", "list cannot be empty"),
+    ],
+)
+def test_errors_name_the_setting_as_written(temp_config, key, value, message):
+    """A setting is reported under the spelling in the file, alias or canonical (#534)."""
+    canonical = {"ref": "template-branch", "repository": "template-repository", "profiles": "templates"}
+    valid = {"repository": "owner/repo", "ref": "main", "profiles": "[core]"}
+
+    aliases = valid | {key: value}
+    config = temp_config("\n".join(f"{k}: {v}" for k, v in aliases.items()))
+    assert validate_rhiza_config(config) == [f"{key} {message}"]
+
+    config = temp_config("\n".join(f"{canonical[k]}: {v}" for k, v in aliases.items()))
+    assert validate_rhiza_config(config) == [f"{canonical[key]} {message}"]
+
+
+@pytest.mark.parametrize("last", ["templates", "profiles"])
+def test_error_names_the_spelling_that_was_checked(temp_config, last):
+    """With both lists present the last one is checked, so it is the one named (#534)."""
+    first = "profiles" if last == "templates" else "templates"
+    config = temp_config(f"""
+        repository: owner/repo
+        ref: main
+        {first}: [core]
+        {last}: []
+    """)
+    assert validate_rhiza_config(config) == [f"{last} list cannot be empty"]
 
 
 @pytest.mark.parametrize("key", ["include", "exclude", "templates", "profiles"])
@@ -542,7 +579,7 @@ def test_profiles_alias_not_list(temp_config):
         profiles: core
     """)
     errors = validate_rhiza_config(config)
-    assert errors == ["templates must be a list"]
+    assert errors == ["profiles must be a list"]
 
 
 # --------------------------------------------------------------------------- #
@@ -724,15 +761,15 @@ class Test_FieldRule:  # noqa: N801  # name mandated by check_test_layout.py (mi
 
     def test_stores_fields_and_defaults_empty_error(self) -> None:
         """A _FieldRule exposes key/types/type_error and defaults empty_error to None."""
-        rule = _FieldRule("include", (list,), "include must be a list")
+        rule = _FieldRule("include", (list,), "must be a list")
         assert rule.key == "include"
         assert rule.types == (list,)
-        assert rule.type_error == "include must be a list"
+        assert rule.type_error == "must be a list"
         assert rule.empty_error is None
 
     def test_is_frozen_and_keeps_empty_error(self) -> None:
         """_FieldRule keeps a provided empty_error and is frozen against mutation."""
-        rule = _FieldRule("templates", (list,), "templates must be a list", "templates list cannot be empty")
-        assert rule.empty_error == "templates list cannot be empty"
+        rule = _FieldRule("templates", (list,), "must be a list", "list cannot be empty")
+        assert rule.empty_error == "list cannot be empty"
         with pytest.raises(dataclasses.FrozenInstanceError):
             rule.key = "other"  # type: ignore[misc]
