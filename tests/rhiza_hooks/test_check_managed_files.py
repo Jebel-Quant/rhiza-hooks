@@ -133,6 +133,15 @@ def test_main_honours_allow(managed_repo, monkeypatch):
     assert cmf.main(["Makefile", "--allow", "Makefile"]) == 0
 
 
+def test_main_normalises_allow(managed_repo, monkeypatch):
+    """--allow takes the spellings a filename may have: './'-prefixed or absolute (#487)."""
+    root = managed_repo("- Makefile\n")
+    (root / ".git").mkdir()
+    monkeypatch.chdir(root)
+    assert cmf.main(["Makefile", "--allow", "./Makefile"]) == 0
+    assert cmf.main(["Makefile", "--allow", str(Path.cwd() / "Makefile")]) == 0
+
+
 def test_module_executes_main(managed_repo, monkeypatch):
     """Module execution calls main and exits with its return value."""
     root = managed_repo("- Makefile\n")

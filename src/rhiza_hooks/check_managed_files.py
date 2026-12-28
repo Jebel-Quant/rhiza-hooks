@@ -185,7 +185,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    errors = check_managed_files(args.filenames, find_repo_root(), set(args.allow))
+    repo_root = find_repo_root()
+    allowed = {repo_relative(path, repo_root) for path in args.allow}
+    errors = check_managed_files(args.filenames, repo_root, allowed)
 
     for error in errors:
         print(f"ERROR: {error}", file=sys.stderr)

@@ -44,6 +44,23 @@ def test_subtracts_excluded_paths(rhiza_repo):
     assert managed_paths(root) == {"Makefile"}
 
 
+@pytest.mark.parametrize("entry", [".github/X/", ".github/X", "./.github/X/"])
+def test_directory_exclude_covers_the_files_beneath_it(rhiza_repo, entry):
+    """A directory entry covers its files at any depth, but not a same-prefix sibling (#487)."""
+    root = rhiza_repo(
+        "files:\n- .github/X/f.md\n- .github/X/sub/g.md\n- .github/XY/f.md\n",
+        f"exclude:\n- {entry}\n",
+    )
+    assert managed_paths(root) == {".github/XY/f.md"}
+
+
+@pytest.mark.parametrize("entry", ["./", "/", '" "'])
+def test_blank_exclude_entry_excludes_nothing(rhiza_repo, entry):
+    """An entry that names no path must not switch the hook off for the whole repo."""
+    root = rhiza_repo("files:\n- Makefile\n- docs/a.md\n", f"exclude:\n- {entry}\n")
+    assert managed_paths(root) == {"Makefile", "docs/a.md"}
+
+
 def test_ignores_the_locks_own_exclude_key(rhiza_repo):
     """Exclusions come from template.yml; the lock's own exclude: is not consulted.
 
