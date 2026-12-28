@@ -113,7 +113,8 @@ Validates the `.rhiza/template.yml` configuration file to ensure:
 - No setting is given under both its alias and its canonical name, such as `ref` and `template-branch`
 - The `include` list (if present) is not empty
 - The `templates` list (or alias `profiles`, if present) is not empty
-- The `language` key (if present) is a non-empty string
+- Every entry in `include`, `exclude`, `templates` and `profiles` is a non-empty string
+- The `ref` (or `template-branch`) and, if present, the `language` key are non-empty strings; spaces alone count as empty
 
 `language` names the project's rhiza language layer — `python`, `rust` or `go` — and an
 absent key means Python, which is why only non-Python pointers carry it. The value is
