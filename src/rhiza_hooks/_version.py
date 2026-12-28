@@ -45,7 +45,7 @@ def parse_version(text: str) -> tuple[int, ...] | None:
     return tuple(int(part) for part in match.group(0).split("."))
 
 
-def _padded(version: tuple[int, ...], length: int) -> tuple[int, ...]:
+def padded(version: tuple[int, ...], length: int) -> tuple[int, ...]:
     """Zero-extend *version* to exactly *length* components."""
     return version + (0,) * (length - len(version))
 
@@ -67,7 +67,7 @@ def version_at_least(version: tuple[int, ...], minimum: tuple[int, ...]) -> bool
     False
     """
     length = max(len(version), len(minimum))
-    return _padded(version, length) >= _padded(minimum, length)
+    return padded(version, length) >= padded(minimum, length)
 
 
 def same_version(left: str, right: str) -> bool:
@@ -93,4 +93,4 @@ def same_version(left: str, right: str) -> bool:
     if left_parsed is None or right_parsed is None:
         return left == right
     length = max(len(left_parsed), len(right_parsed))
-    return _padded(left_parsed, length) == _padded(right_parsed, length)
+    return padded(left_parsed, length) == padded(right_parsed, length)
