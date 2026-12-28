@@ -12,12 +12,13 @@ from pathlib import Path
 
 from rhiza_hooks._repo import find_repo_root
 from rhiza_hooks._toml import load_toml
+from rhiza_hooks._version import _padded
 
-# Version comparison is a table lookup keyed by the specifier operator. A bare
-# specifier ("") is treated as equality, matching `_parse_specifier`, which
-# normalizes a missing operator to "==". `~=` (compatible release) means "same
-# major, at least this minor", i.e. `>=` plus an equal major component.
-_COMPARATORS: dict[str, Callable[[tuple[int, int], tuple[int, int]], bool]] = {
+# Version comparison is a table lookup keyed by the specifier operator, applied to
+# releases zero-padded to one length. A bare specifier ("") is treated as equality,
+# matching `_parse_specifier`, which normalizes a missing operator to "==". `~=`
+# (compatible release) is `>=` plus a shared prefix, which `_matches` checks.
+_COMPARATORS: dict[str, Callable[[tuple[int, ...], tuple[int, ...]], bool]] = {
     ">=": operator.ge,
     ">": operator.gt,
     "<=": operator.le,
@@ -25,14 +26,14 @@ _COMPARATORS: dict[str, Callable[[tuple[int, int], tuple[int, int]], bool]] = {
     "==": operator.eq,
     "": operator.eq,
     "!=": operator.ne,
-    "~=": lambda v, cv: v >= cv and v[0] == cv[0],
+    "~=": operator.ge,
 }
 
 
 def get_python_version_file(repo_root: Path) -> str | None:
     """Read Python version from .python-version file.
 
-    The first ``major.minor`` anywhere in the file is used, so interpreter-prefixed
+    The first ``major.minor[.patch]`` anywhere in the file is used, so interpreter-prefixed
     forms that uv and pyenv accept are checked too. Content naming no version at
     all — or that cannot be read as UTF-8 — is treated as unspecified, like a missing file.
 
@@ -40,13 +41,17 @@ def get_python_version_file(repo_root: Path) -> str | None:
         repo_root: Root directory of the repository
 
     Returns:
-        ``major.minor`` string, or None if the file is missing or names no version
+        ``major.minor[.patch]`` string, or None if the file is missing or names no version
 
     >>> import tempfile
     >>> with tempfile.TemporaryDirectory() as d:
     ...     _ = (Path(d) / ".python-version").write_text("pypy3.10")
     ...     get_python_version_file(Path(d))
     '3.10'
+    >>> with tempfile.TemporaryDirectory() as d:
+    ...     _ = (Path(d) / ".python-version").write_text("3.11.2")
+    ...     get_python_version_file(Path(d))
+    '3.11.2'
     >>> with tempfile.TemporaryDirectory() as d:
     ...     _ = (Path(d) / ".python-version").write_text("system")
     ...     get_python_version_file(Path(d)) is None
@@ -60,7 +65,7 @@ def get_python_version_file(repo_root: Path) -> str | None:
         content = version_file.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return None
-    match = re.search(r"\d+\.\d+", content)
+    match = re.search(r"\d+\.\d+(?:\.\d+)?", content)
     return match.group(0) if match else None
 
 
@@ -70,11 +75,10 @@ def parse_version(version_str: str) -> tuple[int, int]:
     This is deliberately not :func:`rhiza_hooks._version.parse_version`, which the
     Rust and Go hooks share. That one is lenient: it accepts any number of
     components, reads the leading digits of ``"1.21rc1"``, and returns None for
-    text with no version in it. This one has a narrower contract: the comparators
-    in ``_COMPARATORS`` are typed on ``tuple[int, int]`` and compare exactly
-    ``major.minor``, the granularity ``requires-python`` is checked at, so it
-    returns a pair and raises on anything else rather than returning a sentinel
-    that every comparison would need to handle.
+    text with no version in it. This one has a narrower contract: it reads the
+    ``major.minor`` every pin must name, so it returns a pair and raises on anything
+    else rather than returning a sentinel that every comparison would need to handle.
+    A patch number is handled separately, by :func:`_candidate_releases`.
 
     Args:
         version_str: Version string like "3.11" or "3.12"
@@ -100,13 +104,14 @@ def _parse_specifier(requires_python: str) -> list[tuple[str, str]]:
     """Parse a (possibly compound) requires-python specifier into clauses.
 
     The specifier is split on commas and the leading ``operator`` +
-    ``major.minor[.patch]`` is extracted from each clause, so ``">=3.11,<3.14"``
+    dotted version, with any ``.*`` wildcard, is extracted from each clause, so ``">=3.11,<3.14"``
     yields ``[(">=", "3.11"), ("<", "3.14")]``. A clause with no operator defaults to
-    ``"=="``. Clauses that contain no recognizable ``major.minor`` version are
-    skipped.
+    ``"=="``. Clauses that contain no recognizable version are skipped.
 
-    Note: wildcard and pre-release parts (e.g. the ``.*`` in ``!=3.10.*``) are
-    ignored.
+    Note: pre-release parts (e.g. the ``rc1`` in ``>=3.14rc1``) are ignored.
+
+    >>> _parse_specifier(">=3.10,!=3.11.*,<4")
+    [('>=', '3.10'), ('!=', '3.11.*'), ('<', '4')]
 
     Args:
         requires_python: The raw ``requires-python`` string from pyproject.toml.
@@ -116,7 +121,7 @@ def _parse_specifier(requires_python: str) -> list[tuple[str, str]]:
     """
     clauses: list[tuple[str, str]] = []
     for part in requires_python.split(","):
-        match = re.match(r"\s*([><=!~]+)?\s*(\d+\.\d+(?:\.\d+)?)", part)
+        match = re.match(r"\s*([><=!~]+)?\s*(\d+(?:\.\d+)*(?:\.\*)?)", part)
         if match is None:
             continue
         operator = match.group(1) or "=="  # Default to exact match if no operator
@@ -152,25 +157,72 @@ def get_pyproject_requires_python(repo_root: Path) -> list[tuple[str, str]] | No
     return clauses or None
 
 
-def _satisfies_patch_clause(pinned: tuple[int, int], operator: str, base: tuple[int, int], patch: int) -> bool:
-    """Whether some patch release of *pinned* satisfies ``<operator><base>.<patch>``.
+def _matches(release: tuple[int, ...], operator: str, constraint: str) -> bool:
+    """Whether one concrete *release* satisfies a single clause, as PEP 440 defines it.
 
-    A ``major.minor`` pin stands for any of its patch releases, so within the same
-    minor version only ``<X.Y.0`` rules out all of them. For any other minor version
-    the patch number is irrelevant, except that ``~=X.Y.Z`` never leaves ``X.Y``.
+    >>> _matches((3, 11, 1), ">", "3.11"), _matches((3, 11, 0), ">", "3.11")
+    (True, False)
+    >>> _matches((3, 11, 1), "!=", "3.11"), _matches((3, 11, 1), "!=", "3.11.*")
+    (True, False)
     """
-    if pinned == base:
-        return operator != "<" or patch > 0
-    return operator != "~=" and _COMPARATORS[operator](pinned, base)
+    comparator = _COMPARATORS.get(operator)
+    if comparator is None:
+        # Unknown operator: be permissive.
+        return True
+    numbers = tuple(int(part) for part in constraint.removesuffix(".*").split("."))
+    length = max(len(release), len(numbers))
+    release = _padded(release, length)
+    if constraint.endswith(".*"):
+        # A wildcard compares only the parts it names; PEP 440 allows it on == and !=.
+        return comparator(release[: len(numbers)], numbers)
+    if operator == "~=" and release[: len(numbers) - 1] != numbers[:-1]:
+        return False
+    return comparator(release, _padded(numbers, length))
+
+
+def _candidate_releases(version: str, clauses: list[tuple[str, str]]) -> list[tuple[int, ...]]:
+    """List the releases to try for the pin *version*.
+
+    A pin with a patch number is that one release. A ``major.minor`` pin stands for any
+    of its patch releases, but a clause's verdict can only change at the patch it names
+    or the one after, so trying those and ``.0`` is as good as trying them all.
+
+    >>> _candidate_releases("3.11.2", [(">=", "3.11.4")])
+    [(3, 11, 2)]
+    >>> _candidate_releases("3.11", [(">=", "3.11.4")])
+    [(3, 11, 0), (3, 11, 1), (3, 11, 4), (3, 11, 5)]
+    """
+    major, minor, *patch = version.split(".")
+    base = parse_version(f"{major}.{minor}")
+    if patch:
+        return [(*base, int(patch[0]))]
+    named = {0}
+    for _, constraint in clauses:
+        named.update(int(part) for part in constraint.removesuffix(".*").split(".")[2:3])
+    return [(*base, number) for number in sorted(named | {number + 1 for number in named})]
+
+
+def _satisfies_all(version: str, clauses: list[tuple[str, str]]) -> bool:
+    """Whether a single release covered by the pin *version* satisfies every clause.
+
+    Each clause here admits some 3.11 release, but none satisfies both:
+
+    >>> _satisfies_all("3.11", [(">", "3.11.4"), ("<", "3.11.4")])
+    False
+    """
+    return any(
+        all(_matches(release, operator, constraint) for operator, constraint in clauses)
+        for release in _candidate_releases(version, clauses)
+    )
 
 
 def version_satisfies_constraint(version: str, operator: str, constraint_version: str) -> bool:
     """Check if a version satisfies a constraint.
 
     Args:
-        version: The version to check (e.g., "3.12")
+        version: The version to check (e.g., "3.12" or "3.12.4")
         operator: The comparison operator (e.g., ">=", "==")
-        constraint_version: The version in the constraint (e.g., "3.11" or "3.11.4")
+        constraint_version: The version in the constraint (e.g., "3.11", "3.11.4" or "3.11.*")
 
     Returns:
         True if version satisfies the constraint
@@ -187,9 +239,13 @@ def version_satisfies_constraint(version: str, operator: str, constraint_version
     >>> version_satisfies_constraint("4.0", "~=", "3.11")
     False
 
-    A constraint naming a patch release is satisfied when any patch release of
-    *version* satisfies it:
+    A *version* without a patch number passes when any of its patch releases does;
+    one with a patch number is compared exactly:
 
+    >>> version_satisfies_constraint("3.11", ">=", "3.11.4")
+    True
+    >>> version_satisfies_constraint("3.11.2", ">=", "3.11.4")
+    False
     >>> version_satisfies_constraint("3.11", "!=", "3.11.3")
     True
     >>> version_satisfies_constraint("3.12", "~=", "3.11.4")
@@ -202,15 +258,7 @@ def version_satisfies_constraint(version: str, operator: str, constraint_version
     >>> version_satisfies_constraint("3.10", "<>", "3.11")
     True
     """
-    comparator = _COMPARATORS.get(operator)
-    if comparator is None:
-        # Unknown operator: be permissive.
-        return True
-    major, minor, *patch = constraint_version.split(".")
-    pinned, base = parse_version(version), parse_version(f"{major}.{minor}")
-    if patch:
-        return _satisfies_patch_clause(pinned, operator, base, int(patch[0]))
-    return comparator(pinned, base)
+    return _satisfies_all(version, [(operator, constraint_version)])
 
 
 def _format_specifier(clauses: list[tuple[str, str]]) -> str:
@@ -234,12 +282,7 @@ def check_version_consistency(repo_root: Path) -> list[str]:
         # One or both files don't specify a version, that's okay
         return []
 
-    # Every clause of a (possibly compound) specifier must be satisfied.
-    unsatisfied = any(
-        not version_satisfies_constraint(python_version, operator, constraint_version)
-        for operator, constraint_version in requires_python
-    )
-    if not unsatisfied:
+    if _satisfies_all(python_version, requires_python):
         return []
 
     return [

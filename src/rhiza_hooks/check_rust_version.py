@@ -191,6 +191,14 @@ def _is_below_msrv(channel_version: tuple[int, ...], msrv: str) -> bool:
     >>> _is_below_msrv((1, 75, 0), "1.75.0")
     False
 
+    rustup resolves a two-part channel to its latest patch release, so it is not below an
+    MSRV that names a patch of the same minor version. A full version is compared as is:
+
+    >>> _is_below_msrv((1, 72), "1.72.1")
+    False
+    >>> _is_below_msrv((1, 72, 0), "1.72.1")
+    True
+
     A named channel gives nothing to compare against, and reports no violation:
 
     >>> _is_below_msrv((1, 70, 0), "stable")
@@ -199,6 +207,8 @@ def _is_below_msrv(channel_version: tuple[int, ...], msrv: str) -> bool:
     msrv_version = parse_version(msrv)
     if msrv_version is None:
         return False
+    if len(channel_version) == 2:
+        msrv_version = msrv_version[:2]
     return not version_at_least(channel_version, msrv_version)
 
 
