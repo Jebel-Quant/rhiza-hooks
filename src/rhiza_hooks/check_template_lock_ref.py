@@ -37,11 +37,9 @@ from pathlib import Path
 from typing import Any
 
 from rhiza_hooks._config_schema import normalize_config
+from rhiza_hooks._managed import CONFIG_PATH, LOCK_PATH
 from rhiza_hooks._repo import find_repo_root
 from rhiza_hooks._yaml import YamlFailure, load_yaml_mapping
-
-CONFIG_PATH = Path(".rhiza") / "template.yml"
-LOCK_PATH = Path(".rhiza") / "template.lock"
 
 _FIX = "run /rhiza:update or rhiza sync"
 
