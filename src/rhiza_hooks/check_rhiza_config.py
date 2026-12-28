@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +12,12 @@ from typing import Any
 
 from rhiza_hooks._config_schema import KEY_ALIASES, REQUIRED_KEYS, VALID_KEYS, normalize_config
 from rhiza_hooks._yaml import YamlError, YamlFailure, load_yaml_mapping
+
+# The two spellings the sync hands to ``git clone`` verbatim, and the name it looks up on
+# the forge. A name has at least two parts; GitLab's nested groups give it more.
+_URL = re.compile(r"\S+://\S+")
+_LOCAL_PATH = re.compile(r"\.{0,2}[/\\]|[A-Za-z]:")
+_FORGE_NAME = re.compile(r"[^\s/]+(/[^\s/]+)+")
 
 
 def _load_config(filepath: Path) -> dict[str, Any] | list[str]:
@@ -81,6 +88,51 @@ def _validate_include_or_templates(config: dict[str, Any]) -> list[str]:
     return []
 
 
+def _validate_alias_conflicts(config: dict[str, Any]) -> list[str]:
+    """Report every setting written under both its alias and its canonical name.
+
+    Only one of the two can win, so this has to run on the raw config, before
+    normalization silently drops the other.
+
+    ``profiles`` is exempt. It shares the validation of ``templates``, which is why it is
+    in :data:`KEY_ALIASES`, but the sync reads the two separately and merges them:
+
+    >>> _validate_alias_conflicts({"profiles": ["github-project"], "templates": ["legal"]})
+    []
+
+    >>> _validate_alias_conflicts({"repository": "o/r", "template-repository": "a/b"})
+    ["Both 'repository' and 'template-repository' are set; they are the same setting, so keep one"]
+    >>> _validate_alias_conflicts({"repository": "o/r", "template-branch": "v1"})
+    []
+    """
+    return [
+        f"Both '{alias}' and '{canonical}' are set; they are the same setting, so keep one"
+        for alias, canonical in KEY_ALIASES.items()
+        if alias != "profiles" and alias in config and canonical in config
+    ]
+
+
+def _is_repository(value: str) -> bool:
+    """Whether *value* is a template repository the sync could clone.
+
+    >>> [_is_repository(v) for v in ("owner/repo", "group/subgroup/repo")]
+    [True, True]
+    >>> [_is_repository(v) for v in ("https://github.com/owner/repo", "../template", "C:/dev/template")]
+    [True, True, True]
+
+    A part that is empty or holds whitespace names nothing:
+
+    >>> [_is_repository(v) for v in ("repo", "/", "owner/", "owner//repo", "own er/repo")]
+    [False, False, False, False, False]
+    """
+    if "://" in value:
+        return _URL.fullmatch(value) is not None
+    if _LOCAL_PATH.match(value):
+        # Spaces are legal in a path, so only a bare root is refused.
+        return value.strip("/\\ ") != ""
+    return _FORGE_NAME.fullmatch(value) is not None
+
+
 def _validate_template_repository(config: dict[str, Any]) -> list[str]:
     """Validate template-repository field."""
     errors = []
@@ -88,7 +140,7 @@ def _validate_template_repository(config: dict[str, Any]) -> list[str]:
         repo = config["template-repository"]
         if not isinstance(repo, str):
             errors.append("template-repository must be a string")
-        elif "/" not in repo:
+        elif not _is_repository(repo):
             errors.append(f"template-repository should be in 'owner/repo' format, got: {repo}")
     return errors
 
@@ -149,9 +201,10 @@ def validate_rhiza_config(filepath: Path) -> list[str]:
     if isinstance(raw_config, list):
         return raw_config
 
-    # Validate unknown keys on raw config (before normalization)
+    # Validate the keys as written on raw config (before normalization)
     errors = []
     errors.extend(_validate_unknown_keys(raw_config))
+    errors.extend(_validate_alias_conflicts(raw_config))
 
     # Normalize aliases for subsequent validation
     config = normalize_config(raw_config)

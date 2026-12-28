@@ -103,6 +103,50 @@ def test_invalid_yaml_returns_false(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert capsys.readouterr().err.startswith(f"Error parsing YAML {workflow}: ")
 
 
+@pytest.mark.parametrize("content", [b"name: caf\xe9\non: push\n", b'name: "\\UFFFFFFFF"\non: push\n'])
+def test_undecodable_content_is_reported(tmp_path: Path, capsys: pytest.CaptureFixture[str], content: bytes) -> None:
+    """Bytes that are not UTF-8 and overflowing escapes fail with a message, not a traceback (#483)."""
+    workflow = tmp_path / "workflow.yml"
+    workflow.write_bytes(content)
+
+    assert main([str(workflow)]) == 1
+    assert capsys.readouterr().err.startswith(f"Error parsing YAML {workflow}: ")
+    assert workflow.read_bytes() == content
+
+
+def test_unopenable_file_is_reported(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A path that cannot be opened fails with a message, and later files are still checked (#483)."""
+    missing = tmp_path / "missing.yml"
+    workflow = tmp_path / "workflow.yml"
+    workflow.write_text("name: build\non: push\n", encoding="utf-8")
+
+    assert main([str(missing), str(workflow)]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith(f"Error reading {missing}: ")
+    assert f"Updating {workflow}" in err
+
+
+def test_anchored_name_is_reported_not_rewritten(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Rewriting an anchored name would leave its aliases undefined, so the file is untouched (#483)."""
+    workflow = tmp_path / "workflow.yml"
+    content = "name: &n build\nenv:\n  A: *n\n"
+    workflow.write_text(content, encoding="utf-8")
+
+    assert check_file(str(workflow)) is False
+    err = capsys.readouterr().err
+    assert str(workflow) in err
+    assert "&n" in err
+    assert "(RHIZA) BUILD" in err
+    assert workflow.read_text(encoding="utf-8") == content
+
+
+def test_anchored_name_already_correct_passes(tmp_path: Path) -> None:
+    """An anchor is only a problem when the name needs rewriting."""
+    workflow = tmp_path / "workflow.yml"
+    workflow.write_text('name: &n "(RHIZA) BUILD"\nenv:\n  A: *n\n', encoding="utf-8")
+    assert check_file(str(workflow)) is True
+
+
 def test_first_line_not_name_is_preserved(tmp_path: Path) -> None:
     """Only the top-level `name:` line is rewritten; a leading non-name line is kept.
 
