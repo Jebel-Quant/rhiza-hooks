@@ -54,6 +54,15 @@ def test_misspelled_prefix_is_not_doubled(tmp_path: Path, name: str) -> None:
     assert check_file(str(workflow)) is True
 
 
+def test_name_after_a_nested_block_is_rewritten(tmp_path: Path) -> None:
+    """The top-level name is found once the nested blocks before it have closed (#527)."""
+    workflow = tmp_path / "workflow.yml"
+    workflow.write_text("on:\n  push:\n    branches: [main]\nname: build\n")
+
+    assert check_file(str(workflow)) is False
+    assert workflow.read_text() == 'on:\n  push:\n    branches: [main]\nname: "(RHIZA) BUILD"\n'
+
+
 def test_lf_line_endings_survive_the_rewrite(tmp_path: Path) -> None:
     r"""An LF workflow keeps LF endings on every line the rewrite did not touch.
 
