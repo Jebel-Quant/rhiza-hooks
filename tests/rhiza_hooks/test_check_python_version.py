@@ -216,10 +216,19 @@ def test_content_without_a_version_is_unspecified(tmp_path: Path, content: str) 
 
 
 @pytest.mark.parametrize(
-    "pin", ["miniconda3-4.7.12", "miniconda3-3.11-23.5.2-0", "anaconda3-2024.02-1", "graalpy-24.1.0"]
+    "pin",
+    [
+        "miniconda3-4.7.12",
+        "miniconda3-3.11-23.5.2-0",
+        "anaconda3-2024.02-1",
+        "miniforge3-24.3.0-0",
+        "mambaforge-23.1.0-1",
+        "graalpy-24.1.0",
+        "micropython-1.20.0",
+    ],
 )
 def test_distribution_version_is_not_a_python_version(tmp_path: Path, pin: str) -> None:
-    """A conda or GraalPy pin carries the distribution's version, so it is skipped (#523)."""
+    """These pins carry the distribution's own version, so they are skipped (#523, #525)."""
     (tmp_path / ".python-version").write_text(f"{pin}\n")
     (tmp_path / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.12,<4"\n')
     assert get_python_version_file(tmp_path) is None

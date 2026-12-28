@@ -31,15 +31,15 @@ _COMPARATORS: dict[str, Callable[[tuple[int, ...], tuple[int, ...]], bool]] = {
 
 # Lines of .python-version naming no Python version: comments, and pyenv distributions
 # whose name carries their own version, e.g. ``miniconda3-4.7.12`` or ``graalpy-24.1.0``.
-_NO_PYTHON_VERSION = ("#", "miniconda", "anaconda", "graalpy")
+_NO_PYTHON_VERSION = ("#", "miniconda", "anaconda", "miniforge", "mambaforge", "graalpy", "micropython")
 
 
 def get_python_version_file(repo_root: Path) -> str | None:
     """Read Python version from .python-version file.
 
     The first ``major.minor[.patch]`` outside a comment line is used, so interpreter-prefixed
-    forms that uv and pyenv accept are checked too. A conda or GraalPy pin is skipped, because
-    the version in its name is the distribution's own. Content naming no version at
+    forms that uv and pyenv accept are checked too. A conda, GraalPy or MicroPython pin is
+    skipped, because the version in its name is the distribution's own. Content naming no version at
     all — or that cannot be read as UTF-8 — is treated as unspecified, like a missing file.
 
     Args:
