@@ -19,9 +19,13 @@ construction rather than by having remembered to re-run a one-off command. (That
 now lives in the package as ``rhiza_hooks.check_test_layout``, so it is covered by the
 ``src/`` walk; the story is kept because it is why the walk exists.)
 
+The same default applies to ``subprocess`` calls made with ``text=True`` (or its older
+spelling ``universal_newlines=True``), which decode a child's output with the platform
+encoding. Issue #484: ``make help`` output reached ``README.md`` as mojibake that way.
+
 **``newline=`` on writes.** A text-mode write with the default ``newline=None``
 translates every ``\n`` to ``os.linesep``. Since content reaches a write already
-LF-normalised — universal-newline reads and ``subprocess(text=True)`` both hand back
+LF-normalised — universal-newline reads and text-mode ``subprocess`` calls both hand back
 ``\n`` — that turns an auto-fixing hook's one-line edit into a whole-file CRLF diff on
 Windows, against the ``end_of_line = lf`` this repo declares in ``.editorconfig``.
 Pinning ``newline=""`` makes a hook's output a function of its input alone: identical
@@ -68,6 +72,11 @@ _SCANNED_DIRS = ("src",)
 # Call names that open a file. ``open`` is the builtin; the other two are the
 # ``pathlib.Path`` conveniences. All three take ``encoding=`` in text mode.
 _TEXT_IO_NAMES = frozenset({"open", "read_text", "write_text"})
+
+# Keywords that switch a ``subprocess`` call to text mode without saying which encoding.
+# Matching on the keyword rather than the function name covers ``run``, ``Popen`` and
+# ``check_output`` alike, however they were imported.
+_SUBPROCESS_TEXT_KEYWORDS = frozenset({"text", "universal_newlines"})
 
 # Mode characters that create, extend or truncate a file. ``+`` counts: ``r+`` is a
 # read-write handle, so a ``\n`` written through it is translated like any other.
@@ -158,6 +167,21 @@ def _newline_offences(path: Path) -> list[int]:
     return [call.lineno for call in _text_io_calls(path) if _is_write(call) and not _names(call, "newline")]
 
 
+def _subprocess_offences(path: Path) -> list[int]:
+    """Return the line of every text-mode subprocess call in *path* that omits an encoding."""
+    tree = ast.parse(path.read_bytes(), filename=str(path))
+    return [
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and not _names(node, "encoding")
+        and any(
+            kw.arg in _SUBPROCESS_TEXT_KEYWORDS and isinstance(kw.value, ast.Constant) and kw.value.value is True
+            for kw in node.keywords
+        )
+    ]
+
+
 def _python_sources() -> list[Path]:
     """Return every ``.py`` file under the scanned directories."""
     return sorted(p for directory in _SCANNED_DIRS for p in (_REPO_ROOT / directory).rglob("*.py"))
@@ -182,6 +206,16 @@ def test_no_text_io_without_encoding() -> None:
         f"{path.relative_to(_REPO_ROOT).as_posix()}:{line}" for path in _python_sources() for line in _offences(path)
     ]
     assert offences == [], "text-mode file access without encoding=: " + ", ".join(offences)
+
+
+def test_no_text_subprocess_without_encoding() -> None:
+    """No shipped call decodes a child process's output with the platform encoding."""
+    offences = [
+        f"{path.relative_to(_REPO_ROOT).as_posix()}:{line}"
+        for path in _python_sources()
+        for line in _subprocess_offences(path)
+    ]
+    assert offences == [], "text-mode subprocess call without encoding=: " + ", ".join(offences)
 
 
 def test_no_text_write_without_newline() -> None:
@@ -254,3 +288,24 @@ def test_newline_detector_classifies_each_write_shape(tmp_path: Path, source: st
     module = tmp_path / "sample.py"
     module.write_text(source + "\n", encoding="utf-8")
     assert len(_newline_offences(module)) == expected
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("subprocess.run(c, text=True)", 1),
+        ("run(c, text=True)", 1),
+        ("subprocess.Popen(c, universal_newlines=True)", 1),
+        ('subprocess.run(c, text=True, encoding="utf-8")', 0),
+        ('subprocess.run(c, encoding="utf-8")', 0),
+        ("subprocess.run(c, text=True, **kwargs)", 0),
+        # Binary output: there is nothing to decode.
+        ("subprocess.run(c)", 0),
+        ("subprocess.run(c, text=False)", 0),
+    ],
+)
+def test_subprocess_detector_classifies_each_call_shape(tmp_path: Path, source: str, expected: int) -> None:
+    """The subprocess detector flags exactly the text-mode calls that omit an encoding."""
+    module = tmp_path / "sample.py"
+    module.write_text(source + "\n", encoding="utf-8")
+    assert len(_subprocess_offences(module)) == expected
