@@ -43,6 +43,17 @@ def test_missing_prefix_updates_file(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert capsys.readouterr().err == (f"Updating {workflow}: name 'My Workflow' -> '(RHIZA) MY WORKFLOW'\n")
 
 
+@pytest.mark.parametrize("name", ["(rhiza) build", "(Rhiza) Build", "(RHIZA)BUILD", "(RHIZA)  build"])
+def test_misspelled_prefix_is_not_doubled(tmp_path: Path, name: str) -> None:
+    """A prefix in another casing or spacing is corrected, and the result is stable (#515)."""
+    workflow = tmp_path / "workflow.yml"
+    workflow.write_text(f'name: "{name}"\non: push\n')
+
+    assert check_file(str(workflow)) is False
+    assert workflow.read_text() == 'name: "(RHIZA) BUILD"\non: push\n'
+    assert check_file(str(workflow)) is True
+
+
 def test_lf_line_endings_survive_the_rewrite(tmp_path: Path) -> None:
     r"""An LF workflow keeps LF endings on every line the rewrite did not touch.
 
