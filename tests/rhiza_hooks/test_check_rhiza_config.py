@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
@@ -135,6 +136,77 @@ def test_invalid_repository_format(temp_config):
     """)
     errors = validate_rhiza_config(config)
     assert errors == ["template-repository should be in 'owner/repo' format, got: invalid-format"]
+
+
+def _repository_errors(tmp_path: Path, repository: str) -> list[str]:
+    """Validate an otherwise correct config whose template-repository is *repository*."""
+    config = tmp_path / "template.yml"
+    config.write_text(
+        f"template-repository: {json.dumps(repository)}\ntemplate-branch: main\ntemplates: [core]\n",
+        encoding="utf-8",
+    )
+    return validate_rhiza_config(config)
+
+
+@pytest.mark.parametrize(
+    "repository",
+    [
+        "owner/repo",
+        "group/subgroup/repo",
+        "https://github.com/owner/repo",
+        "file:///srv/template",
+        "/srv/my template",
+        "./template",
+        "../template",
+        "C:/dev/template",
+        "C:\\dev\\template",
+        "..\\template",
+    ],
+)
+def test_repository_the_sync_accepts_passes(tmp_path: Path, repository: str) -> None:
+    """Every form the sync can clone is valid, not just owner/repo (#488)."""
+    assert _repository_errors(tmp_path, repository) == []
+
+
+@pytest.mark.parametrize(
+    "repository",
+    ["", "/", "//", "a/", "a/ ", " /b", "a//b", "a/b/", "a b/c", "a/b ", "https://", "https://github.com/a b"],
+)
+def test_repository_with_an_empty_or_blank_part_is_reported(tmp_path: Path, repository: str) -> None:
+    """A value naming no repository is an error even when it contains a slash (#488)."""
+    assert _repository_errors(tmp_path, repository) == [
+        f"template-repository should be in 'owner/repo' format, got: {repository}"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("alias", "canonical", "value"),
+    [
+        ("repository", "template-repository", "owner/repo"),
+        ("ref", "template-branch", "main"),
+    ],
+)
+def test_alias_beside_its_canonical_key_is_reported(tmp_path: Path, alias: str, canonical: str, value: str) -> None:
+    """Setting one thing under two names is an error naming both (#488)."""
+    settings = {"template-repository": "owner/repo", "template-branch": "main", "templates": "[core]", alias: value}
+    config = tmp_path / "template.yml"
+    config.write_text("".join(f"{key}: {val}\n" for key, val in settings.items()), encoding="utf-8")
+    assert validate_rhiza_config(config) == [
+        f"Both '{alias}' and '{canonical}' are set; they are the same setting, so keep one"
+    ]
+
+
+def test_profiles_beside_templates_is_valid(temp_config):
+    """The sync merges profiles and templates, so a config may set both."""
+    config = temp_config("""
+        repository: owner/repo
+        ref: main
+        profiles:
+          - github-project
+        templates:
+          - legal
+    """)
+    assert validate_rhiza_config(config) == []
 
 
 def test_empty_include(temp_config):
