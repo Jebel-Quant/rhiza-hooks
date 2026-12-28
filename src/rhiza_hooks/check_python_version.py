@@ -37,7 +37,7 @@ def get_python_version_file(repo_root: Path) -> str | None:
 
     The first ``major.minor`` anywhere in the file is used, so interpreter-prefixed
     forms that uv and pyenv accept are checked too. Content naming no version at
-    all — or that is not UTF-8 — is treated as unspecified, like a missing file.
+    all — or that cannot be read as UTF-8 — is treated as unspecified, like a missing file.
 
     Args:
         repo_root: Root directory of the repository
@@ -61,7 +61,7 @@ def get_python_version_file(repo_root: Path) -> str | None:
 
     try:
         content = version_file.read_text(encoding="utf-8")
-    except UnicodeDecodeError:
+    except (OSError, UnicodeDecodeError):
         return None
     match = re.search(r"\d+\.\d+", content)
     return match.group(0) if match else None
@@ -144,8 +144,10 @@ def get_pyproject_requires_python(repo_root: Path) -> list[tuple[str, str]] | No
     if data is None:
         return None
 
-    requires_python = data.get("project", {}).get("requires-python")
-    if not requires_python:
+    # Likewise a value of the wrong type, e.g. an unquoted ``requires-python = 3.11``.
+    project = data.get("project")
+    requires_python = project.get("requires-python") if isinstance(project, dict) else None
+    if not isinstance(requires_python, str):
         return None
 
     clauses = _parse_specifier(requires_python)

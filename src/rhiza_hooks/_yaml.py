@@ -25,6 +25,7 @@ class YamlError(Enum):
 
     NOT_FOUND = "not_found"
     INVALID = "invalid"
+    UNREADABLE = "unreadable"
     EMPTY = "empty"
     NOT_MAPPING = "not_mapping"
 
@@ -33,8 +34,9 @@ class YamlError(Enum):
 class YamlFailure:
     """A failed :func:`load_yaml_mapping`.
 
-    ``kind`` is the failure mode; ``detail`` carries the parser exception text
-    when ``kind`` is :attr:`YamlError.INVALID` (empty otherwise).
+    ``kind`` is the failure mode; ``detail`` carries the exception text when
+    ``kind`` is :attr:`YamlError.INVALID` or :attr:`YamlError.UNREADABLE` (empty
+    otherwise).
     """
 
     kind: YamlError
@@ -64,6 +66,9 @@ def load_yaml_mapping(path: Path) -> dict[Any, Any] | YamlFailure:
         # scalar whose codepoint overflows ``chr()``. Treat those as invalid
         # input rather than letting them escape as an uncaught crash.
         return YamlFailure(YamlError.INVALID, str(exc))
+    except OSError as exc:
+        # The path exists but cannot be opened, e.g. it is a directory.
+        return YamlFailure(YamlError.UNREADABLE, str(exc))
     if data is None:
         return YamlFailure(YamlError.EMPTY)
     if not isinstance(data, dict):

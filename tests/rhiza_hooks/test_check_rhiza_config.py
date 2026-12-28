@@ -234,6 +234,13 @@ def test_file_not_found(tmp_path: Path):
     assert errors == [f"File not found: {missing}"]
 
 
+def test_directory_is_reported_as_unreadable(tmp_path: Path):
+    """A directory where the config should be is an error message, not a traceback (#469)."""
+    errors = validate_rhiza_config(tmp_path)
+    assert len(errors) == 1
+    assert errors[0].startswith("Cannot read file: ")
+
+
 def test_invalid_yaml(temp_config):
     """Test that invalid YAML is reported with the exact prefix."""
     config = temp_config("invalid: yaml: syntax:")

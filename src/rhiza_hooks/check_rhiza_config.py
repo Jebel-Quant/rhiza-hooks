@@ -26,6 +26,7 @@ def _load_config(filepath: Path) -> dict[str, Any] | list[str]:
     messages = {
         YamlError.NOT_FOUND: f"File not found: {filepath}",
         YamlError.INVALID: f"Invalid YAML: {result.detail}",
+        YamlError.UNREADABLE: f"Cannot read file: {result.detail}",
         YamlError.EMPTY: "Configuration file is empty",
         YamlError.NOT_MAPPING: "Configuration must be a YAML mapping",
     }

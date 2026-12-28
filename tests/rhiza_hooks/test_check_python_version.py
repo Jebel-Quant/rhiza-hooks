@@ -209,6 +209,12 @@ def test_content_without_a_version_is_unspecified(tmp_path: Path, content: str) 
     assert get_python_version_file(tmp_path) is None
 
 
+def test_directory_as_version_file_is_unspecified(tmp_path: Path) -> None:
+    """A directory named .python-version counts as unspecified, as in the Go and Rust hooks."""
+    (tmp_path / ".python-version").mkdir()
+    assert get_python_version_file(tmp_path) is None
+
+
 def test_non_utf8_version_file_is_unspecified(tmp_path: Path) -> None:
     """A .python-version that is not UTF-8 is unspecified rather than a crash."""
     (tmp_path / ".python-version").write_bytes(b"\xff\xfe3.12")
@@ -298,6 +304,16 @@ def test_invalid_toml_returns_none(tmp_path: Path) -> None:
     """Returns None if pyproject.toml is invalid."""
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text("this is not valid toml {{{{")
+    assert get_pyproject_requires_python(tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["[project]\nrequires-python = 3.11\n", '[project]\nrequires-python = [">=3.11"]\n', 'project = "x"\n'],
+)
+def test_wrongly_typed_values_are_unspecified(tmp_path: Path, content: str) -> None:
+    """A non-string requires-python or a non-table project counts as unspecified (#469)."""
+    (tmp_path / "pyproject.toml").write_text(content, encoding="utf-8")
     assert get_pyproject_requires_python(tmp_path) is None
 
 

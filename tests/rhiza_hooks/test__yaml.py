@@ -46,6 +46,18 @@ def test_syntax_error_returns_invalid(tmp_path: Path) -> None:
     assert result.kind is YamlError.INVALID
 
 
+def test_directory_returns_unreadable(tmp_path: Path) -> None:
+    """A directory at the path yields an ``UNREADABLE`` failure with the OS error (#469).
+
+    Only the kind and a non-empty detail are asserted: Windows reports a permission
+    error where POSIX reports "Is a directory".
+    """
+    result = load_yaml_mapping(tmp_path)
+    assert isinstance(result, YamlFailure)
+    assert result.kind is YamlError.UNREADABLE
+    assert result.detail
+
+
 def test_oversized_unicode_escape_returns_invalid(tmp_path: Path) -> None:
     r"""A ``\\U`` escape whose codepoint overflows ``chr()`` must not crash.
 
@@ -70,14 +82,16 @@ class TestYamlError:
         """Each member maps to its documented string value."""
         assert YamlError.NOT_FOUND.value == "not_found"
         assert YamlError.INVALID.value == "invalid"
+        assert YamlError.UNREADABLE.value == "unreadable"
         assert YamlError.EMPTY.value == "empty"
         assert YamlError.NOT_MAPPING.value == "not_mapping"
 
     def test_members_are_exhaustive(self) -> None:
-        """The enum defines exactly the four documented members."""
+        """The enum defines exactly the five documented members."""
         assert {member.name for member in YamlError} == {
             "NOT_FOUND",
             "INVALID",
+            "UNREADABLE",
             "EMPTY",
             "NOT_MAPPING",
         }
