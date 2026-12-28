@@ -254,6 +254,23 @@ def test_renamed_managed_file_is_reported_under_its_old_name(git_repo):
     assert [e.split(" ", 1)[0] for e in errors] == ["Makefile"]
 
 
+def test_several_changed_managed_files_are_all_reported(git_repo):
+    """Every edit and deletion in one commit is reported, not just the first (#529)."""
+    paths = ["a.md", "b.md", "c.md"]
+    (git_repo / ".rhiza" / "template.lock").write_text("files:\n- a.md\n- b.md\n- c.md\n", encoding="utf-8")
+    for path in paths:
+        (git_repo / path).write_text("before\n", encoding="utf-8")
+    _git(["add", "-A"], git_repo)
+    _git(["-c", "commit.gpgsign=false", "commit", "-m", "add docs"], git_repo)
+
+    (git_repo / "a.md").write_text("after\n", encoding="utf-8")
+    _git(["rm", "b.md", "c.md"], git_repo)
+
+    # pre-commit passes the edited path only; the deletions must come from git.
+    errors = cmf.check_managed_files(["a.md"], git_repo, set())
+    assert [e.split(" ", 1)[0] for e in errors] == paths
+
+
 def test_deleted_unmanaged_file_passes(git_repo):
     """Deleting a file the project owns is nobody else's business."""
     (git_repo / "notes.md").write_text("mine\n", encoding="utf-8")
