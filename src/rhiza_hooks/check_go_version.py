@@ -206,8 +206,13 @@ def _check_pin_reaches_go_directive(pinned: str | None, go_directive: str | None
 
 
 def _check_pin_matches_toolchain(pinned: str | None, toolchain: str | None) -> list[str]:
-    """Report a disagreement between ``.go-version`` and the ``toolchain`` directive."""
-    if pinned is None or toolchain is None or same_version(pinned, toolchain) or _covers(pinned, toolchain):
+    """Report a disagreement between ``.go-version`` and the ``toolchain`` directive.
+
+    ``toolchain default`` and ``toolchain local`` name no version, so any pin agrees with them.
+    """
+    if pinned is None or toolchain is None or parse_version(toolchain) is None:
+        return []
+    if same_version(pinned, toolchain) or _covers(pinned, toolchain):
         return []
     return [f"Go version mismatch: .go-version pins {pinned}, but the go.mod toolchain directive pins {toolchain}"]
 
