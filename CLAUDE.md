@@ -55,7 +55,7 @@ prose ("left this list at v1.4.0") never trip it; the test also requires each pi
 value to appear somewhere in the prose, so updating the comment alone is not enough.
 This snapshot went stale after six syncs in a row before the test existed (#433).
 
-<!-- rhiza-current: ref=v1.18.0 rhiza-task=1.18.0 pytest-rhiza=0.8.0 -->
+<!-- rhiza-current: ref=v1.18.0 rhiza-task=1.18.0 pytest-rhiza=0.9.0 -->
 
 The authoritative, machine-generated list is the `files:` block of
 [`.rhiza/template.lock`](.rhiza/template.lock), refreshed on every sync. Current
@@ -343,7 +343,7 @@ authoritative in a way this list cannot be.
   fly, which is also why there is no `.rhiza/tests` carve-out for deptry — there is no
   longer a folder for deptry to resolve against the manifest.
 - **The version is pinned by you, in `[tool.rhiza-task]`.** The `pytest-rhiza` key in
-  `pyproject.toml` sets `pytest-rhiza==0.8.0`. That is not merely newer than the CLI's
+  `pyproject.toml` sets `pytest-rhiza==0.9.0`. That is not merely newer than the CLI's
   own default — at least 0.6.0 is *required* by this repo's dynamic `[project].version`
   (#391): 0.6.0 is the first release whose `test_pyproject` skips the assertions that read a written
   version, and under the older pin three of them fail outright. Change it there — that
