@@ -2,7 +2,7 @@
 
 The canonical contribution guide for this project is maintained as part of the
 shared [Rhiza](https://github.com/Jebel-Quant/rhiza) template and lives at
-[`.rhiza/CONTRIBUTING.md`](../.rhiza/CONTRIBUTING.md).
+[`docs/CONTRIBUTING.md`](../docs/CONTRIBUTING.md).
 
 This file exists at a GitHub-recognized path (`.github/`) so the contribution
 guide is surfaced in the repository's community profile and linked from the new

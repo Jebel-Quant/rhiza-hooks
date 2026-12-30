@@ -153,14 +153,15 @@ too until #374; the template stopped shipping them, so nothing restores them now
 
 ### `.rhiza/` (the sync engine — treat the whole directory as managed)
 - `semgrep.yml`
-- `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md` — **no longer synced.** The template moved both
-  to `docs/` at `v1.18.1`; these older copies are still here because `.github/` links to
-  them and this `CONTRIBUTING.md` has repo-specific sections the new one lacks.
 - **Owned by you:** `.rhiza/template.yml` (and `.rhiza/template.lock`, which the
   tool regenerates).
 
-That is the whole directory — five files, of which only `semgrep.yml` is still synced.
+That is the whole directory — three files, of which only `semgrep.yml` is synced.
 `ls -R .rhiza/` is the quickest way to check this section has not gone stale again.
+
+(`CODE_OF_CONDUCT.md` and `CONTRIBUTING.md` **used to be** on this list. The template moved
+both to `docs/` at `v1.18.1`. The repo-specific sections of the old `CONTRIBUTING.md` are
+now [Release process](#release-process) and [Security posture](#security-posture-openssf-scorecard).)
 
 (`scripts/release_publish.py` **used to be** on this list. The `v1.18.1` sync deleted it:
 `rhiza_release.yml` now runs the same publisher guards as `rhiza-task` tasks.)
@@ -370,6 +371,39 @@ authoritative in a way this list cannot be.
   `make test-minimal`, which runs it with only the core dependencies installed, so a
   module-level import of an optional package fails there instead of on a user's bare
   install.
+
+## Release process
+
+Releases are tag-driven:
+
+1. The release process folds a regenerated `CHANGELOG.md` into the version-bump commit,
+   then creates and pushes the version tag.
+2. The tag triggers `.github/workflows/rhiza_release.yml`.
+3. The workflow builds artifacts, generates an SBOM, and drafts the GitHub release.
+
+PyPI publishing is deliberately disabled in this repository. `pyproject.toml` includes the
+classifier `Private :: Do Not Upload`, and the release workflow treats it as a kill-switch
+to skip the PyPI publish step. This is expected behavior, not a release failure.
+
+## Security posture (OpenSSF Scorecard)
+
+This project tracks its security posture with the
+[OpenSSF Scorecard](https://securityscorecards.dev/). The README badge shows the latest score.
+
+**Target:** every individual check should score ≥ 8 / 10.
+
+The checks below the target are tracked as open issues (search the
+[issue tracker](https://github.com/Jebel-Quant/rhiza-hooks/issues) for `label:security` or
+the check name):
+
+| Check              | Notes                                                |
+|--------------------|------------------------------------------------------|
+| Token-permissions  | Workflows should declare minimum required permissions |
+| Dependency-pinning | Third-party actions should be pinned by commit SHA   |
+| Branch-protection  | Branch-protection rules should enforce PR reviews    |
+
+When a check reaches ≥ 8 its row is removed from this table. The Scorecard workflow is
+`.github/workflows/rhiza_scorecard.yml`.
 
 ## Discussions are off
 
