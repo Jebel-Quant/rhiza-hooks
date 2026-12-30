@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
+
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -10,6 +13,7 @@ from rhiza_hooks._config_schema import (
     OPTIONAL_KEYS,
     REQUIRED_KEYS,
     VALID_KEYS,
+    FieldRule,
     normalize_config,
 )
 
@@ -96,3 +100,25 @@ def test_property_value_count_preserved_without_alias_collisions(config: dict[st
     safe = {k: v for k, v in config.items() if not (k in canonical_to_aliases and canonical_to_aliases[k] in config)}
     normalized = normalize_config(safe)
     assert len(normalized) == len(safe)
+
+
+# --------------------------------------------------------------------------- #
+# FieldRule
+# --------------------------------------------------------------------------- #
+class TestFieldRule:
+    """Tests for the FieldRule declarative validation rule dataclass."""
+
+    def test_stores_fields_and_defaults_empty_error(self) -> None:
+        """A FieldRule exposes key/types/type_error and defaults empty_error to None."""
+        rule = FieldRule("include", (list,), "must be a list")
+        assert rule.key == "include"
+        assert rule.types == (list,)
+        assert rule.type_error == "must be a list"
+        assert rule.empty_error is None
+
+    def test_is_frozen_and_keeps_empty_error(self) -> None:
+        """FieldRule keeps a provided empty_error and is frozen against mutation."""
+        rule = FieldRule("templates", (list,), "must be a list", "list cannot be empty")
+        assert rule.empty_error == "list cannot be empty"
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            rule.key = "other"  # type: ignore[misc]

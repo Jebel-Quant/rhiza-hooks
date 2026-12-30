@@ -18,8 +18,6 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from rhiza_hooks.check_go_version import (
-    _check_at_least,
-    _normalize,
     check_version_consistency,
     get_go_mod_directives,
     get_go_version_file,
@@ -34,27 +32,6 @@ if TYPE_CHECKING:
 def _write(root: Path, name: str, content: str) -> None:
     """Write dedented *content* to ``root/name``."""
     (root / name).write_text(dedent(content))
-
-
-# ---------------------------------------------------------------------------
-# Unit tests: _normalize
-# ---------------------------------------------------------------------------
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("1.22.5", "1.22.5"),
-        ("go1.22.5", "1.22.5"),
-        ("  go1.22.5\n", "1.22.5"),
-        ("default", "default"),
-        ("", ""),
-        # Only a leading "go" is stripped, and only once.
-        ("gogo1.22", "go1.22"),
-        ("golang1.22", "lang1.22"),
-    ],
-)
-def test_normalize(raw: str, expected: str) -> None:
-    """Normalizing strips surrounding whitespace and one leading ``go`` prefix."""
-    assert _normalize(raw) == expected
 
 
 # ---------------------------------------------------------------------------
@@ -243,34 +220,6 @@ def test_go_version_file_undecodable_returns_none(tmp_path: Path) -> None:
     """A .go-version that is not UTF-8 is treated as unspecified, not raised."""
     (tmp_path / ".go-version").write_bytes(b"1.22.5 \xe9\n")
     assert get_go_version_file(tmp_path) is None
-
-
-# ---------------------------------------------------------------------------
-# Unit tests: _check_at_least
-# ---------------------------------------------------------------------------
-def test_check_at_least_satisfied() -> None:
-    """No error when the source is at or above the minimum."""
-    assert _check_at_least("a", "1.23", "b", "1.22") == []
-
-
-def test_check_at_least_equal_is_satisfied() -> None:
-    """Equality satisfies the bound (pins >= rather than >)."""
-    assert _check_at_least("a", "1.22", "b", "1.22.0") == []
-
-
-def test_check_at_least_violated() -> None:
-    """An error names both sides and their labels."""
-    assert _check_at_least("a", "1.21", "b", "1.22") == ["Go version mismatch: a is 1.21, which is below b 1.22"]
-
-
-def test_check_at_least_unparseable_source_is_ignored() -> None:
-    """A non-numeric source (``default``) carries no version to compare."""
-    assert _check_at_least("a", "default", "b", "1.22") == []
-
-
-def test_check_at_least_unparseable_minimum_is_ignored() -> None:
-    """A non-numeric minimum carries no version to compare."""
-    assert _check_at_least("a", "1.21", "b", "unknown") == []
 
 
 # ---------------------------------------------------------------------------
@@ -560,23 +509,6 @@ def test_property_toolchain_prefix_roundtrip(minor: int, patch_level: int) -> No
     """``toolchain go<v>`` always parses back to ``<v>``."""
     version = f"1.{minor}.{patch_level}"
     assert parse_go_mod(f"go 1.{minor}\ntoolchain go{version}\n")["toolchain"] == version
-
-
-@given(_minor, _minor)
-def test_property_at_or_above_minimum_never_errors(first: int, second: int) -> None:
-    """A source at or above the minimum is always silent."""
-    source, minimum = max(first, second), min(first, second)
-    assert _check_at_least("src", f"1.{source}", "min", f"1.{minimum}") == []
-
-
-@given(_minor, _minor)
-def test_property_below_minimum_always_errors(first: int, second: int) -> None:
-    """A source strictly below the minimum always yields exactly one error."""
-    source, minimum = min(first, second), max(first, second)
-    if source == minimum:
-        return
-    errors = _check_at_least("src", f"1.{source}", "min", f"1.{minimum}")
-    assert errors == [f"Go version mismatch: src is 1.{source}, which is below min 1.{minimum}"]
 
 
 @given(st.lists(st.tuples(st.sampled_from(["foo", "bar"]), _minor), min_size=1, max_size=5))

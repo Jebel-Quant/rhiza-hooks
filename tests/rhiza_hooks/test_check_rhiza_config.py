@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import subprocess  # nosec B404
 import sys
@@ -16,7 +15,6 @@ from hypothesis import strategies as st
 
 from rhiza_hooks._config_schema import KEY_ALIASES, VALID_KEYS
 from rhiza_hooks.check_rhiza_config import (
-    _FieldRule,
     main,
     validate_rhiza_config,
 )
@@ -762,28 +760,6 @@ def test_module_python_importable() -> None:
         check=False,
     )
     assert result.returncode == 0, f"Failed to import rhiza_hooks.check_rhiza_config: {result.stderr}"
-
-
-# --------------------------------------------------------------------------- #
-# _FieldRule dataclass (required grouping class for the source-defined class)
-# --------------------------------------------------------------------------- #
-class Test_FieldRule:  # noqa: N801  # mirrors the source class `_FieldRule`
-    """Tests for the _FieldRule declarative validation rule dataclass."""
-
-    def test_stores_fields_and_defaults_empty_error(self) -> None:
-        """A _FieldRule exposes key/types/type_error and defaults empty_error to None."""
-        rule = _FieldRule("include", (list,), "must be a list")
-        assert rule.key == "include"
-        assert rule.types == (list,)
-        assert rule.type_error == "must be a list"
-        assert rule.empty_error is None
-
-    def test_is_frozen_and_keeps_empty_error(self) -> None:
-        """_FieldRule keeps a provided empty_error and is frozen against mutation."""
-        rule = _FieldRule("templates", (list,), "must be a list", "list cannot be empty")
-        assert rule.empty_error == "list cannot be empty"
-        with pytest.raises(dataclasses.FrozenInstanceError):
-            rule.key = "other"  # type: ignore[misc]
 
 
 # --------------------------------------------------------------------------- #

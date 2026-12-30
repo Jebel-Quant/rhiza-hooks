@@ -31,7 +31,7 @@ from pathlib import Path
 
 from rhiza_hooks._cli import parse_ignored_filenames, report_errors
 from rhiza_hooks._repo import find_repo_root
-from rhiza_hooks._version import parse_version, same_version, version_at_least
+from rhiza_hooks._version import check_at_least, normalize, parse_version, same_version
 
 GO_MOD_FILE = "go.mod"
 GO_VERSION_FILE = ".go-version"
@@ -43,11 +43,6 @@ _DIRECTIVE = re.compile(r"^(go|toolchain)\s+(\S+)")
 
 # A ``.go-version`` that names a minor version only. ``1.23rc1`` is one exact release.
 _MINOR_ONLY = re.compile(r"\d+\.\d+")
-
-
-def _normalize(value: str) -> str:
-    """Strip surrounding whitespace and the ``go`` version prefix (``go1.22`` -> ``1.22``)."""
-    return value.strip().removeprefix("go")
 
 
 def parse_go_mod(text: str) -> dict[str, str]:
@@ -95,7 +90,7 @@ def parse_go_mod(text: str) -> dict[str, str]:
 
         match = _DIRECTIVE.match(line)
         if match is not None:
-            directives[match.group(1)] = _normalize(match.group(2))
+            directives[match.group(1)] = normalize(match.group(2))
 
     return directives
 
@@ -141,46 +136,7 @@ def get_go_version_file(repo_root: Path) -> str | None:
     except (OSError, UnicodeDecodeError):
         return None
     pin = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
-    return _normalize(pin) or None
-
-
-def _is_below(source_value: str | None, minimum_value: str | None) -> bool:
-    """Whether *source_value* names a version strictly below *minimum_value*.
-
-    False whenever there is nothing to compare: either side absent (the project
-    does not declare it) or not dotted-numeric (``toolchain default``).
-
-    Args:
-        source_value: Raw version text being checked, or None if undeclared.
-        minimum_value: Raw version text of the lower bound, or None if undeclared.
-
-    Returns:
-        True only when both sides carry a version number and *source_value* is
-        the lower of the two.
-    """
-    if source_value is None or minimum_value is None:
-        return False
-    source = parse_version(source_value)
-    minimum = parse_version(minimum_value)
-    if source is None or minimum is None:
-        return False
-    return not version_at_least(source, minimum)
-
-
-def _check_at_least(
-    source_label: str,
-    source_value: str | None,
-    minimum_label: str,
-    minimum_value: str | None,
-) -> list[str]:
-    """Report an error when *source_value* names a version below *minimum_value*.
-
-    Accepts None on either side so callers need no presence guard of their own —
-    an undeclared version simply yields no error.
-    """
-    if not _is_below(source_value, minimum_value):
-        return []
-    return [f"Go version mismatch: {source_label} is {source_value}, which is below {minimum_label} {minimum_value}"]
+    return normalize(pin) or None
 
 
 def _covers(pinned: str | None, version: str | None) -> bool:
@@ -203,7 +159,7 @@ def _check_pin_reaches_go_directive(pinned: str | None, go_directive: str | None
     """Report a ``.go-version`` with no release that satisfies the ``go`` directive."""
     if _covers(pinned, go_directive):
         return []
-    return _check_at_least(".go-version", pinned, "the go.mod go directive", go_directive)
+    return check_at_least(".go-version", pinned, "the go.mod go directive", go_directive)
 
 
 def _check_pin_matches_toolchain(pinned: str | None, toolchain: str | None) -> list[str]:
@@ -236,7 +192,7 @@ def check_version_consistency(repo_root: Path) -> list[str]:
     # Each helper tolerates an undeclared (None) side, so the three relationships
     # read as a flat list rather than a nest of presence guards.
     return [
-        *_check_at_least("go.mod toolchain", toolchain, "the go.mod go directive", go_directive),
+        *check_at_least("go.mod toolchain", toolchain, "the go.mod go directive", go_directive),
         *_check_pin_reaches_go_directive(pinned, go_directive),
         *_check_pin_matches_toolchain(pinned, toolchain),
     ]

@@ -6,12 +6,11 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from rhiza_hooks._cli import report_errors
-from rhiza_hooks._config_schema import KEY_ALIASES, REQUIRED_KEYS, VALID_KEYS, normalize_config
+from rhiza_hooks._config_schema import KEY_ALIASES, REQUIRED_KEYS, VALID_KEYS, FieldRule, normalize_config
 from rhiza_hooks._yaml import YamlError, YamlFailure, load_yaml_mapping
 
 # The two spellings the sync hands to ``git clone`` verbatim, and the name it looks up on
@@ -159,42 +158,24 @@ def _validate_template_repository(name: str, value: Any) -> list[str]:
     return []
 
 
-@dataclass(frozen=True)
-class _FieldRule:
-    """Declarative rule for a presence-conditional field.
-
-    When the field is present its value must be an instance of one of ``types``,
-    otherwise ``type_error`` is reported. If ``empty_error`` is set, a falsy value
-    (empty list, empty string) or a blank string is rejected with that message. ``exclude`` permits
-    ``None`` by including ``type(None)`` in its ``types``.
-
-    Both messages leave out the key, which is reported as the file spells it.
-    """
-
-    key: str
-    types: tuple[type, ...]
-    type_error: str
-    empty_error: str | None = None
-
-
 # Per-field rules sharing the "optional, type-checked, optionally non-empty" shape.
 # template-repository is validated separately because it needs an owner/repo format check.
-_FIELD_RULES: tuple[_FieldRule, ...] = (
-    _FieldRule("template-branch", (str,), "must be a string", "cannot be empty"),
-    _FieldRule("include", (list,), "must be a list", "list cannot be empty"),
-    _FieldRule("templates", (list,), "must be a list", "list cannot be empty"),
-    _FieldRule("exclude", (list, type(None)), "must be a list or null"),
+_FIELD_RULES: tuple[FieldRule, ...] = (
+    FieldRule("template-branch", (str,), "must be a string", "cannot be empty"),
+    FieldRule("include", (list,), "must be a list", "list cannot be empty"),
+    FieldRule("templates", (list,), "must be a list", "list cannot be empty"),
+    FieldRule("exclude", (list, type(None)), "must be a list or null"),
     # Type-checked but not enumerated: see the note on OPTIONAL_KEYS in _config_schema.
     # This catches `language: [go]` and an empty value; it does not police the spelling,
     # because this package is pinned and upstream may add a layer at any time.
-    _FieldRule("language", (str,), "must be a string", "cannot be empty"),
+    FieldRule("language", (str,), "must be a string", "cannot be empty"),
 )
 
 # Every key holding a list, as written in the file.
 _LIST_KEYS = ("include", "exclude", "templates", "profiles")
 
 
-def _validate_field(name: str, value: Any, rule: _FieldRule) -> list[str]:
+def _validate_field(name: str, value: Any, rule: FieldRule) -> list[str]:
     """Validate the value of a single field against its rule, reporting it as *name*."""
     if not isinstance(value, rule.types):
         return [f"{name} {rule.type_error}"]
