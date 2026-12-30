@@ -5,8 +5,8 @@ Guidance for Claude Code (and human contributors) working in this repository.
 ## What is this repo?
 
 `rhiza-hooks` provides the **pre-commit hooks** used by Rhiza-managed projects —
-`check-rhiza-config`, `check-managed-files`, the version-consistency checks and the
-rest listed in `.pre-commit-hooks.yaml`. Its own development infrastructure is synced
+`check-rhiza-config`, `check-template-lock-ref`, `check-go-version-consistency` and
+`check-managed-files`, as listed in `.pre-commit-hooks.yaml`. Its own development infrastructure is synced
 from Rhiza.
 
 Four hooks were removed once the v1.4 task runner made them dead weight:
@@ -21,6 +21,14 @@ Two more went after `v2.1.0`, once the tools they guarded did the check themselv
 where 1.17.1 silently ignored a typo) and `check-license-metadata` (`pytest-rhiza` 0.7.0's
 `test_no_license_classifier`, run by `make rhiza-test`, rejects any `License ::` classifier;
 its `--require-license` option has no replacement).
+
+Five more followed: `check-rhiza-workflow-names` (it only matched template-owned files, whose
+names the template already gets right), `update-readme-help` (no consumer README was found with
+its markers), `check-python-version-consistency` (`uv` exits 2 on the same mismatch),
+`check-rust-version-consistency` (Cargo refuses a toolchain below `rust-version`; the
+cross-file comparisons have no replacement) and `check-test-layout` (no template bundle
+enabled it). `tests/rhiza_hooks/` still mirrors `src/rhiza_hooks/` one to one, but by
+convention: nothing enforces it now.
 
 ## Rhiza-managed files — do NOT edit directly
 
@@ -361,9 +369,7 @@ authoritative in a way this list cannot be.
   It imports every module under `src/` one at a time, and its real job is in
   `make test-minimal`, which runs it with only the core dependencies installed, so a
   module-level import of an optional package fails there instead of on a user's bare
-  install. Neither file mirrors a `src/` module, so both are listed under `exempt_files`
-  in `[tool.check_test_layout]` in `pyproject.toml`; without that, `check-test-layout`
-  reports each as an orphan.
+  install.
 
 ## Discussions are off
 

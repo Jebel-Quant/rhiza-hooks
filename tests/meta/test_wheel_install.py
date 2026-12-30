@@ -26,24 +26,15 @@ _NETWORK_MARKERS = ("Failed to fetch", "error sending request", "dns error", "Ne
 
 # A project every hook has something to read in, and nothing to complain about.
 _PROJECT = {
-    ".github/workflows/rhiza_ci.yml": 'name: "(RHIZA) CI"\non: push\njobs: {}\n',
     ".go-version": "1.22.0\n",
-    ".python-version": "3.11\n",
     ".rhiza/template.lock": "repo: jebel-quant/rhiza\nref: v1.18.0\nfiles:\n  - ruff.toml\n",
     ".rhiza/template.yml": "repository: jebel-quant/rhiza\nref: v1.18.0\nprofiles: [github-project]\n",
-    "Cargo.toml": '[package]\nname = "demo"\nrust-version = "1.75"\n',
-    "Makefile": "help:\n\t@echo demo\n",
     "README.md": "# Demo\n",
     "go.mod": "module demo\n\ngo 1.22\n",
-    "pyproject.toml": '[project]\nname = "demo"\nrequires-python = ">=3.11"\nlicense = "MIT"\n',
-    "rust-toolchain.toml": '[toolchain]\nchannel = "1.75.0"\n',
-    "src/demo/core.py": '"""Demo."""\n',
-    "tests/demo/test_core.py": '"""Demo."""\n',
 }
 
 # The hooks pre-commit passes filenames to. The others find their files themselves.
 _ARGUMENTS = {
-    "check-rhiza-workflow-names": [".github/workflows/rhiza_ci.yml"],
     "check-rhiza-config": [".rhiza/template.yml"],
     "check-managed-files": ["README.md"],
 }

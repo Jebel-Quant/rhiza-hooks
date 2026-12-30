@@ -12,9 +12,8 @@ Two layers guard it here:
 * one end-to-end run through ``pre-commit try-repo``, which proves a manifest
   entry really resolves to an executable console script.
 
-This file lives in ``tests/meta/`` — exempt from the test-layout orphan check via
-``[tool.check_test_layout] exempt_dirs`` — because it tests repository metadata
-rather than a ``src/`` module.
+This file lives in ``tests/meta/`` because it tests repository metadata rather than a
+``src/`` module.
 """
 
 from __future__ import annotations
@@ -168,13 +167,8 @@ _ENV_FAILURE_MARKERS = (
 _REQUIRE_ENV = os.environ.get("RHIZA_REQUIRE_E2E")
 _UNDER_CI = os.environ.get("CI", "").lower() in {"1", "true"}
 
-# A repository that declares consistent versions for the three version-consistency
-# hooks.
+# A repository that declares consistent versions for the Go version hook.
 _FIXTURE_FILES = {
-    ".python-version": "3.11\n",
-    "pyproject.toml": '[project]\nname = "e2e"\nrequires-python = ">=3.11"\n',
-    "rust-toolchain.toml": '[toolchain]\nchannel = "1.75.0"\n',
-    "Cargo.toml": '[package]\nname = "e2e"\nrust-version = "1.75"\n',
     ".go-version": "1.22.0\n",
     "go.mod": "module e2e\n\ngo 1.22\n",
 }
@@ -187,8 +181,6 @@ _FIXTURE_FILES = {
 # upstream in a repo that was never synced.
 _EXPECTED_TO_RUN = frozenset(
     {
-        "check-python-version-consistency",
-        "check-rust-version-consistency",
         "check-go-version-consistency",
         "check-managed-files",
     }
