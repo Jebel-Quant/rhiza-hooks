@@ -63,7 +63,7 @@ prose ("left this list at v1.4.0") never trip it; the test also requires each pi
 value to appear somewhere in the prose, so updating the comment alone is not enough.
 This snapshot went stale after six syncs in a row before the test existed (#433).
 
-<!-- rhiza-current: ref=v1.18.0 rhiza-task=1.18.0 pytest-rhiza=0.9.0 -->
+<!-- rhiza-current: ref=v1.18.1 rhiza-task=1.21.0 pytest-rhiza=0.9.0 -->
 
 The authoritative, machine-generated list is the `files:` block of
 [`.rhiza/template.lock`](.rhiza/template.lock), refreshed on every sync. Current
@@ -116,7 +116,7 @@ layer](#the-task-runner-replaced-the-make-layer).)
 >
 > **The bump has since happened**: #373 synced to `v1.5.1`, which carried the same
 > deletion, so the forward-port was the no-op it was designed to be. The SBOM section has
-> survived every sync since, up to and including `v1.18.0`
+> survived every sync since, up to and including `v1.18.1`
 > (`grep -c 'SBOM Retrieval' SECURITY.md` → 2). That is a run of data points for
 > `strategy: merge` and none at all for the `exclude:` route above — still verify that
 > actually bites before relying on it. Keep re-running the grep after each sync.
@@ -145,7 +145,7 @@ sync](#excluded-from-sync). `DISCUSSION_TEMPLATE/` and `ISSUE_TEMPLATE/` were ex
 too until #374; the template stopped shipping them, so nothing restores them now.)
 
 > This snapshot reflects the files synced at the pinned `ref:` (currently
-> `v1.18.0`); the `files:` block of `.rhiza/template.lock` is the authoritative
+> `v1.18.1`); the `files:` block of `.rhiza/template.lock` is the authoritative
 > list, and it *is* what is on disk. The excluded paths are not in it — the
 > lock records them under its own top-level `exclude:` key instead — so a path's
 > absence from `files:` does not by itself mean the template never offered it.
@@ -153,17 +153,17 @@ too until #374; the template stopped shipping them, so nothing restores them now
 
 ### `.rhiza/` (the sync engine — treat the whole directory as managed)
 - `semgrep.yml`
-- `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`
-- `scripts/release_publish.py` — stdlib-only Python the release workflow runs, not build
-  machinery: it holds the fail-closed publisher guards `rhiza_release.yml` calls before
-  publishing. (Two conda-forge recipe files sat beside it until the `v1.17.0` sync, when
-  the template made conda support opt-in through its `github-conda` bundle.)
+- `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md` — **no longer synced.** The template moved both
+  to `docs/` at `v1.18.1`; these older copies are still here because `.github/` links to
+  them and this `CONTRIBUTING.md` has repo-specific sections the new one lacks.
 - **Owned by you:** `.rhiza/template.yml` (and `.rhiza/template.lock`, which the
   tool regenerates).
 
-That is the whole directory — six files, four of them managed, one of those under
-`scripts/`. `ls -R .rhiza/` is the quickest way to check this section has not gone stale
-again.
+That is the whole directory — five files, of which only `semgrep.yml` is still synced.
+`ls -R .rhiza/` is the quickest way to check this section has not gone stale again.
+
+(`scripts/release_publish.py` **used to be** on this list. The `v1.18.1` sync deleted it:
+`rhiza_release.yml` now runs the same publisher guards as `rhiza-task` tasks.)
 
 (`.env` and `.gitignore` **used to be** on this list. They were excluded here first, and
 the template has since stopped shipping either, which is why the two `exclude:` entries
@@ -178,7 +178,8 @@ this list until the **v1.3.4** sync deleted all three — see [The rhiza checks 
 dependency, not a directory](#the-rhiza-checks-are-a-dependency-not-a-directory).
 
 ### `docs/`
-`docs/development/rhiza.md`, `docs/index.md`, `docs/mkdocs-base.yml`
+`docs/CODE_OF_CONDUCT.md`, `docs/CONTRIBUTING.md`, `docs/development/rhiza.md`,
+`docs/index.md`, `docs/mkdocs-base.yml`
 
 (`docs/assets/rhiza-logo.svg`, `docs/development/MARIMO.md` and `docs/development/TESTS.md`
 **used to be** on this list. The template stopped shipping all three, so the sync deleted
@@ -213,7 +214,7 @@ force at the last sync kept its file out of `files:`. See #378.
 > of which exists anywhere in the template — and #378 pruned those.
 > **`.rhiza/template.lock` lags by design**: it records the `exclude:` list as it stood at
 > the last sync, so it disagrees with `template.yml` for as long as a hand edit sits there
-> unsynced. The two agree today — both name the same two paths, as of the `v1.18.0`
+> unsynced. The two agree today — both name the same two paths, as of the `v1.18.1`
 > sync — but that is timing, not an invariant. `template.yml` is the
 > authority, which is why the parity test reads it and the remote rather than the lock.
 
@@ -269,7 +270,7 @@ a console script in `[project.scripts]`, which `tests/meta/test_pre_commit_manif
 checks in both directions.
 
 Mutation testing is now gone from every layer, so nothing here needs an `exclude:` entry
-for it: `rhiza_mutation.yml` was retired upstream, `rhiza-task` 1.18.0 defines no `mutation`
+for it: `rhiza_mutation.yml` was retired upstream, `rhiza-task` 1.21.0 defines no `mutation`
 task (`make help` lists none under *Testing extras*), and `docs/development/TESTS.md` —
 which carried the section describing it — is no longer synced.
 
@@ -282,7 +283,7 @@ Up to **v1.3.x** the template synced a makefile layer — `.rhiza/rhiza.mk` plus
 fragments under `.rhiza/make.d/`, ~1023 lines. **v1.4.0 deleted all of it.** The gates now
 come from the [`rhiza-task`](https://pypi.org/project/rhiza-task/) CLI, and the root
 `Makefile` is a short template-owned shim in front of it: a catch-all `%: $(UVX) FORCE`
-rule forwards each target to `uvx $(RHIZA_TASK) $@`, and `RHIZA_TASK ?= rhiza-task@1.18.0`
+rule forwards each target to `uvx $(RHIZA_TASK) $@`, and `RHIZA_TASK ?= rhiza-task@1.21.0`
 in that file is the entire version contract, in place of a template ref plus eleven synced
 `.mk` files. The pin travels with the sync, so moving a repo's gates forward is a `ref:`
 bump rather than a per-repo hand edit. **Consequence: do not edit `Makefile` here** —
@@ -296,8 +297,7 @@ unchanged. It just no longer *contains* anything.
 
 **Consequences worth knowing before you go looking for something:**
 
-- **`.rhiza/` holds no build machinery at all** — the files listed above; its one
-  `scripts/` file is a release-workflow helper, not a make or task definition. If a
+- **`.rhiza/` holds no build machinery at all** — just the files listed above. If a
   document tells you to read `rhiza.mk` or a `make.d/*.mk` fragment, that document is
   stale (this one was; see #361).
 - **Settings live in `[tool.rhiza-task]` in `pyproject.toml`.** Resolution order is
@@ -307,7 +307,7 @@ unchanged. It just no longer *contains* anything.
   shows what one resolves to.
 - **`make help` is not a static list.** It runs `uvx rhiza-task list`, so it reports what
   the pinned CLI actually defines — 43 tasks across eight sections under rhiza-task
-  1.18.0, far more than the old makefile exposed. Read it rather than guessing a target
+  1.21.0, far more than the old makefile exposed. Read it rather than guessing a target
   name.
 - **Two probes that used to work now mislead.** `test -f .rhiza/rhiza.mk` is not a test of
   whether the repo is synced — it always fails now — and `make -n <target>` always
