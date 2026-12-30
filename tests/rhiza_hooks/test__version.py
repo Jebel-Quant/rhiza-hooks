@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from rhiza_hooks._version import padded, parse_version, same_version, version_at_least
+from rhiza_hooks._version import check_at_least, normalize, padded, parse_version, same_version, version_at_least
 
 # ---------------------------------------------------------------------------
 # Unit tests: parse_version
@@ -148,3 +148,75 @@ def test_property_at_least_is_a_total_order(left: list[int], right: list[int]) -
 def test_property_trailing_zeros_do_not_change_a_version(parts: list[int], extra: int) -> None:
     """Appending zero components leaves the version unchanged."""
     assert same_version(_render(parts), _render([*parts, *([0] * extra)])) is True
+
+
+# ---------------------------------------------------------------------------
+# Unit tests: normalize
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("1.22.5", "1.22.5"),
+        ("go1.22.5", "1.22.5"),
+        ("  go1.22.5\n", "1.22.5"),
+        ("default", "default"),
+        ("", ""),
+        # Only a leading "go" is stripped, and only once.
+        ("gogo1.22", "go1.22"),
+        ("golang1.22", "lang1.22"),
+    ],
+)
+def test_normalize(raw: str, expected: str) -> None:
+    """Normalizing strips surrounding whitespace and one leading ``go`` prefix."""
+    assert normalize(raw) == expected
+
+
+# ---------------------------------------------------------------------------
+# Unit tests: check_at_least
+# ---------------------------------------------------------------------------
+def test_check_at_least_satisfied() -> None:
+    """No error when the source is at or above the minimum."""
+    assert check_at_least("a", "1.23", "b", "1.22") == []
+
+
+def test_check_at_least_equal_is_satisfied() -> None:
+    """Equality satisfies the bound (pins >= rather than >)."""
+    assert check_at_least("a", "1.22", "b", "1.22.0") == []
+
+
+def test_check_at_least_violated() -> None:
+    """An error names both sides and their labels."""
+    assert check_at_least("a", "1.21", "b", "1.22") == ["Go version mismatch: a is 1.21, which is below b 1.22"]
+
+
+def test_check_at_least_unparseable_source_is_ignored() -> None:
+    """A non-numeric source (``default``) carries no version to compare."""
+    assert check_at_least("a", "default", "b", "1.22") == []
+
+
+def test_check_at_least_unparseable_minimum_is_ignored() -> None:
+    """A non-numeric minimum carries no version to compare."""
+    assert check_at_least("a", "1.21", "b", "unknown") == []
+
+
+# ---------------------------------------------------------------------------
+# Properties: check_at_least
+# ---------------------------------------------------------------------------
+_minor = st.integers(min_value=0, max_value=99)
+
+
+@given(_minor, _minor)
+def test_property_at_or_above_minimum_never_errors(first: int, second: int) -> None:
+    """A source at or above the minimum is always silent."""
+    source, minimum = max(first, second), min(first, second)
+    assert check_at_least("src", f"1.{source}", "min", f"1.{minimum}") == []
+
+
+@given(_minor, _minor)
+def test_property_below_minimum_always_errors(first: int, second: int) -> None:
+    """A source strictly below the minimum always yields exactly one error."""
+    source, minimum = min(first, second), max(first, second)
+    if source == minimum:
+        return
+    errors = check_at_least("src", f"1.{source}", "min", f"1.{minimum}")
+    assert errors == [f"Go version mismatch: src is 1.{source}, which is below min 1.{minimum}"]

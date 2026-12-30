@@ -5,7 +5,8 @@ This is the single source of truth for the shape of a rhiza template config. It
 owns the canonical key sets (:data:`REQUIRED_KEYS`, :data:`OPTIONAL_KEYS`,
 :data:`VALID_KEYS`), the :data:`KEY_ALIASES` map from accepted alias spellings to
 their canonical names, and :func:`normalize_config`, which rewrites a raw mapping
-so every alias becomes its canonical key.
+so every alias becomes its canonical key. :class:`FieldRule` is the form of a rule for one key;
+the rules themselves belong to the validator.
 
 The config validator (:mod:`rhiza_hooks.check_rhiza_config`) imports from here,
 so the key sets and alias handling live apart from the reporting logic. The module
@@ -14,6 +15,7 @@ is a leaf: it imports nothing from the rest of :mod:`rhiza_hooks`.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 REQUIRED_KEYS = {"template-repository", "template-branch"}
@@ -53,3 +55,21 @@ def normalize_config(config: dict[str, Any]) -> dict[str, Any]:
         canonical_key = KEY_ALIASES.get(key, key)
         normalized[canonical_key] = value
     return normalized
+
+
+@dataclass(frozen=True)
+class FieldRule:
+    """Declarative rule for a presence-conditional field.
+
+    When the field is present its value must be an instance of one of ``types``,
+    otherwise ``type_error`` is reported. If ``empty_error`` is set, a falsy value
+    (empty list, empty string) or a blank string is rejected with that message. ``exclude`` permits
+    ``None`` by including ``type(None)`` in its ``types``.
+
+    Both messages leave out the key, which is reported as the file spells it.
+    """
+
+    key: str
+    types: tuple[type, ...]
+    type_error: str
+    empty_error: str | None = None

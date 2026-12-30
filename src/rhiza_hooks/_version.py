@@ -90,3 +90,47 @@ def same_version(left: str, right: str) -> bool:
         return left == right
     length = max(len(left_parsed), len(right_parsed))
     return padded(left_parsed, length) == padded(right_parsed, length)
+
+
+def normalize(value: str) -> str:
+    """Strip surrounding whitespace and the ``go`` version prefix (``go1.22`` -> ``1.22``)."""
+    return value.strip().removeprefix("go")
+
+
+def _is_below(source_value: str | None, minimum_value: str | None) -> bool:
+    """Whether *source_value* names a version strictly below *minimum_value*.
+
+    False whenever there is nothing to compare: either side absent (the project
+    does not declare it) or not dotted-numeric (``toolchain default``).
+
+    Args:
+        source_value: Raw version text being checked, or None if undeclared.
+        minimum_value: Raw version text of the lower bound, or None if undeclared.
+
+    Returns:
+        True only when both sides carry a version number and *source_value* is
+        the lower of the two.
+    """
+    if source_value is None or minimum_value is None:
+        return False
+    source = parse_version(source_value)
+    minimum = parse_version(minimum_value)
+    if source is None or minimum is None:
+        return False
+    return not version_at_least(source, minimum)
+
+
+def check_at_least(
+    source_label: str,
+    source_value: str | None,
+    minimum_label: str,
+    minimum_value: str | None,
+) -> list[str]:
+    """Report an error when *source_value* names a version below *minimum_value*.
+
+    Accepts None on either side so callers need no presence guard of their own —
+    an undeclared version simply yields no error.
+    """
+    if not _is_below(source_value, minimum_value):
+        return []
+    return [f"Go version mismatch: {source_label} is {source_value}, which is below {minimum_label} {minimum_value}"]
