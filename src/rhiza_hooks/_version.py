@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
 """Shared dotted-numeric version parsing and comparison.
 
-Rust and Go both express toolchain pins and minimum-supported versions as plain
-dotted numbers (``1.75``, ``1.75.0``, ``1.22.3``), occasionally with a
-pre-release suffix (``1.21rc1``) or a named channel (``stable``). Comparing them
-is the same operation in both hooks: take the leading numeric components,
-zero-pad the shorter side, and compare the resulting tuples — so ``1.22`` and
-``1.22.0`` are the same version, and ``1.9`` is below ``1.10``.
-
-Unlike Python's PEP 440 specifiers, neither ecosystem writes comparison
-operators into these fields, so there is no specifier grammar to parse here.
+Go expresses toolchain pins and minimum versions as plain dotted numbers (``1.22``,
+``1.22.3``), occasionally with a pre-release suffix (``1.21rc1``) or a name instead of a
+number (``default``). To compare two, take the leading numeric components, zero-pad the
+shorter side, and compare the resulting tuples, so ``1.22`` and ``1.22.0`` are the same
+version, and ``1.9`` is below ``1.10``.
 """
 
 from __future__ import annotations

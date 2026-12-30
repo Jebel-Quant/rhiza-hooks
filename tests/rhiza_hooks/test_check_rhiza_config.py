@@ -767,7 +767,7 @@ def test_module_python_importable() -> None:
 # --------------------------------------------------------------------------- #
 # _FieldRule dataclass (required grouping class for the source-defined class)
 # --------------------------------------------------------------------------- #
-class Test_FieldRule:  # noqa: N801  # name mandated by check_test_layout.py (mirrors source class `_FieldRule`)
+class Test_FieldRule:  # noqa: N801  # mirrors the source class `_FieldRule`
     """Tests for the _FieldRule declarative validation rule dataclass."""
 
     def test_stores_fields_and_defaults_empty_error(self) -> None:

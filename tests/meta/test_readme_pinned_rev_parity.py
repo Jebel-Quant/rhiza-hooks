@@ -18,9 +18,8 @@ Three existing checks all miss it, which is why this file exists:
   README and ``HEAD`` agree. Neither side is the *released* artifact.
 * the template's README checks validate structure and links, not whether an id resolves.
 
-This file lives in ``tests/meta/`` — exempt from the test-layout orphan check via
-``[tool.check_test_layout] exempt_dirs`` — because it tests repository metadata rather
-than a ``src/`` module.
+This file lives in ``tests/meta/`` because it tests repository metadata rather than a
+``src/`` module.
 """
 
 from __future__ import annotations

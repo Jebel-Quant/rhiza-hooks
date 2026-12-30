@@ -15,9 +15,8 @@ Issue #312 fixed seven such calls by hand, found with
 ``scripts/`` — where ``check_test_layout.py`` read every test file in the repo with the
 platform default and broke the Windows CI job the moment a test file contained an em
 dash. This test replaces the grep with an AST walk so the invariant holds by
-construction rather than by having remembered to re-run a one-off command. (That module
-now lives in the package as ``rhiza_hooks.check_test_layout``, so it is covered by the
-``src/`` walk; the story is kept because it is why the walk exists.)
+construction rather than by having remembered to re-run a one-off command. (Both
+modules have since been removed; the story is kept because it is why the walk exists.)
 
 The same default applies to ``subprocess`` calls made with ``text=True`` (or its older
 spelling ``universal_newlines=True``), which decode a child's output with the platform
@@ -28,27 +27,18 @@ translates every ``\n`` to ``os.linesep``. That turns an auto-fixing hook's one-
 into a whole-file CRLF diff on Windows, against the ``end_of_line = lf`` this repo
 declares in ``.editorconfig``.
 Pinning ``newline=""`` makes a hook's output a function of its input alone: identical
-bytes on every platform. Issue #320; the two write sites it names are
-``check_workflow_names._rewrite_workflow_name`` and
-``update_readme_help.update_readme_with_help``.
+bytes on every platform. Issue #320. The two hooks that wrote files have been removed, so
+nothing in ``src/`` writes one today; the rule is here for the next hook that does.
 
 Reads are exempt from the ``newline=`` rule on purpose. A universal-newline read
-*normalises* to ``\n``, which is what code that only parses wants. The two sites above
-write back what they read, so they pass ``newline=""`` there too and keep a CRLF file
-CRLF (#501); ``test_crlf_line_endings_survive_the_rewrite`` covers that on any platform.
-
-This static check is the platform-independent half of #320. Its runtime counterparts
-(``test_lf_line_endings_survive_the_rewrite`` in ``test_check_workflow_names`` and
-``test_update_readme_help``) assert on real bytes but can only fail on the Windows CI
-leg, since ``os.linesep`` is already ``\n`` elsewhere — so a regression on a
-contributor's Mac would be invisible without the walk below.
+*normalises* to ``\n``, which is what code that only parses wants. A hook that writes back
+what it read needs ``newline=""`` on the read too, to keep a CRLF file CRLF (#501).
 
 **Scope: ``src/``** — the code that ships. Tests
 are excluded deliberately: they write ASCII fixtures into ``tmp_path`` and read them
 back through the same default, so the two cancel out, and holding ~100 fixture writes
 to the rule would obscure the calls that actually matter. A test that *does* care about
-encoding or line endings says so explicitly (see ``write_bytes`` in ``test_check_go_version.py``
-and the two byte-level tests named above).
+encoding or line endings says so explicitly (see ``write_bytes`` in ``test_check_go_version.py``).
 
 Binary mode is exempt from both rules — ``open(p, "rb")`` has no encoding to name and
 performs no newline translation, and passing either keyword is a ``TypeError``.
@@ -64,7 +54,7 @@ import pytest
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 # Directories holding code that runs on a machine we do not control. ``scripts/`` was
-# here until check_test_layout.py moved into the package (#328) and left it with no
+# here until its last Python file moved into the package (#328) and left it with no
 # Python at all; a scanned directory that holds nothing contributes nothing but the
 # appearance of coverage, which is what the per-directory guard below now catches.
 _SCANNED_DIRS = ("src",)

@@ -28,8 +28,8 @@ contains either the full path or its basename, because the snapshot groups files
 per-directory headings (``### `.github/` `` then ``dependabot.yml``).
 
 All three inputs are local files, so unlike the template-parity tests nothing here
-touches the network. This file lives in ``tests/meta/``, exempt from the test-layout
-orphan check, because it tests repository metadata rather than a ``src/`` module.
+touches the network. This file lives in ``tests/meta/`` because it tests
+repository metadata rather than a ``src/`` module.
 """
 
 from __future__ import annotations

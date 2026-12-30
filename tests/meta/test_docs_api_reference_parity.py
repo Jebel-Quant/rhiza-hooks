@@ -8,10 +8,9 @@ the reference came to cover 15 of 21 modules, leaving four *shipped hooks*
 ``check-workflow-make-targets``) absent from the docs site while their entries in
 ``.pre-commit-hooks.yaml`` and ``[project.scripts]`` were correct throughout.
 
-This is the third parity pair in the repo, and the last one that was unguarded:
+The repo has two such parity pairs:
 
 * ``test_pre_commit_manifest.py`` — ``.pre-commit-hooks.yaml`` <-> ``[project.scripts]``
-* ``scripts/check_test_layout.py`` — ``src/`` modules <-> ``tests/`` modules
 * here — ``src/`` modules <-> ``docs/api-reference/`` pages <-> the ``mkdocs.yml`` nav
 
 Every check runs in both directions. A module with no page is an undocumented
@@ -19,9 +18,8 @@ feature; a page with no module is a stale page for something deleted; a page abs
 from the nav is unreachable on the built site even though the file exists, which is
 the failure mode a bare file-existence check would miss.
 
-This file lives in ``tests/meta/`` — exempt from the test-layout orphan check via
-``[tool.check_test_layout] exempt_dirs`` — because it tests repository metadata
-rather than a ``src/`` module.
+This file lives in ``tests/meta/`` because it tests repository metadata rather than a
+``src/`` module.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """Tests for the shared ``rhiza_hooks._version`` parsing and comparison helpers.
 
 Combines unit tests and property-based (Hypothesis) invariants for the
-dotted-numeric version handling shared by the Rust and Go hooks.
+dotted-numeric version handling used by the Go hook.
 """
 
 from __future__ import annotations

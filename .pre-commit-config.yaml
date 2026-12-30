@@ -114,22 +114,7 @@ repos:
   # Entries mirror `.pre-commit-hooks.yaml`; keep the two in step. See #293.
   - repo: local
     hooks:
-      # Migrated from rhiza
-      - id: check-rhiza-workflow-names
-        name: Check and Fix Rhiza workflow names
-        entry: scripts/run_hook.sh check-rhiza-workflow-names
-        language: script
-        files: ^\.github/workflows/rhiza_.*\.ya?ml$
-        types: [yaml]
-
-      - id: update-readme-help
-        name: Update README with Makefile help output
-        entry: scripts/run_hook.sh update-readme-help
-        language: script
-        files: ^Makefile$
-        pass_filenames: false
-
-      # Additional utility hooks
+      # Configuration and version hooks
       - id: check-rhiza-config
         name: Check rhiza configuration
         entry: scripts/run_hook.sh check-rhiza-config
@@ -144,20 +129,6 @@ repos:
         files: ^\.rhiza/template\.lock$
         pass_filenames: false
 
-      - id: check-python-version-consistency
-        name: Check Python version consistency
-        entry: scripts/run_hook.sh check-python-version-consistency
-        language: script
-        files: (^\.python-version$|^pyproject\.toml$)
-        pass_filenames: false
-
-      - id: check-rust-version-consistency
-        name: Check Rust version consistency
-        entry: scripts/run_hook.sh check-rust-version-consistency
-        language: script
-        files: (^rust-toolchain$|^rust-toolchain\.toml$|^Cargo\.toml$)
-        pass_filenames: false
-
       - id: check-go-version-consistency
         name: Check Go version consistency
         entry: scripts/run_hook.sh check-go-version-consistency
@@ -165,7 +136,7 @@ repos:
         files: (^\.go-version$|^go\.mod$)
         pass_filenames: false
 
-      # Template-ownership and consistency hooks
+      # Template-ownership hooks
       # No `files:` pattern: any staged file may be a template-owned one, and
       # pass_filenames hands the hook the staged paths to test. Deleted files are not
       # among those, so the hook asks git for them and always_run covers a commit that
@@ -177,10 +148,3 @@ repos:
         language: script
         always_run: true
         require_serial: true
-
-      - id: check-test-layout
-        name: Check tests mirror sources 1:1 (files + Test classes)
-        entry: scripts/run_hook.sh check-test-layout
-        language: script
-        files: \.py$
-        pass_filenames: false

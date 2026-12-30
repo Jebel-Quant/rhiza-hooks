@@ -21,18 +21,12 @@ repos:
   - repo: https://github.com/Jebel-Quant/rhiza-hooks
     rev: v2.1.0  # Use the latest release
     hooks:
-      # Migrated from rhiza
-      - id: check-rhiza-workflow-names
-      - id: update-readme-help
-      # Additional utility hooks
+      # Configuration and version hooks
       - id: check-rhiza-config
       - id: check-template-lock-ref
-      - id: check-python-version-consistency
-      - id: check-rust-version-consistency
       - id: check-go-version-consistency
-      # Template-ownership and consistency hooks
+      # Template-ownership hooks
       - id: check-managed-files
-      - id: check-test-layout
 ```
 
 Then install the hooks:
@@ -45,58 +39,14 @@ pre-commit install
 
 | Hook | Triggers on | Autofixes? | Exit code |
 | --- | --- | --- | --- |
-| `check-rhiza-workflow-names` | `.github/workflows/rhiza_*.yml` | ✅ rewrites a wrong `name:` | `1` if any file was changed or has an error, else `0` |
-| `update-readme-help` | `Makefile` | ✅ rewrites `README.md` between markers | `1` if `README.md` was changed, else `0` (never fails when `make help` is unavailable) |
 | `check-rhiza-config` | `.rhiza/template.yml` | ❌ validates only | `1` if invalid, else `0` |
 | `check-template-lock-ref` | `.rhiza/template.lock` (reads both files) | ❌ validates only | `1` if the ref or repository disagree, else `0` |
-| `check-python-version-consistency` | `.python-version`, `pyproject.toml` | ❌ validates only | `1` on mismatch, else `0` |
-| `check-rust-version-consistency` | `rust-toolchain`, `rust-toolchain.toml`, `Cargo.toml` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-go-version-consistency` | `.go-version`, `go.mod` | ❌ validates only | `1` on mismatch, else `0` |
 | `check-managed-files` | every commit | ❌ validates only | `1` if a template-owned file is being modified, deleted or renamed, else `0` |
-| `check-test-layout` | any `*.py` | ❌ validates only | `1` if a source module or class has no mirrored test (or vice versa), else `0` |
 
 Details for each hook follow.
 
-### Migrated from Rhiza
-
-#### `check-rhiza-workflow-names`
-
-Ensures GitHub Actions workflow names have the `(RHIZA)` prefix in uppercase. Automatically fixes files that don't conform.
-
-**Files:** `.github/workflows/rhiza_*.yml`
-
-**Usage:**
-
-```yaml
-- id: check-rhiza-workflow-names
-```
-
-**Troubleshooting:**
-
-- The hook only scans `.github/workflows/rhiza_*.yml`; if nothing happens, confirm your workflow filename matches that pattern.
-- A hook failure after edits is expected when it auto-fixes `name:` values—re-stage the workflow file and re-run.
-
-#### `update-readme-help`
-
-Embeds the output of `make help` into README.md between marker comments.
-
-**Triggers on:** Changes to `Makefile`
-
-**Usage:**
-
-```yaml
-- id: update-readme-help
-```
-
-**Troubleshooting:**
-
-<!-- Name the closing marker before the opening one here: this repo runs the hook on this
-file, and it would replace everything from an opening marker to the next closing one. -->
-
-- If your README isn't updated, check the markers. The hook needs a closing `<!-- MAKE_HELP_END -->` somewhere below an opening `<!-- MAKE_HELP_START -->`, and silently does nothing without both. Everything between them is replaced.
-- If `make` (or `make help`) is unavailable, this hook exits successfully and skips updates by design.
-
-### Additional Utility Hooks
+### Configuration and version hooks
 
 #### `check-rhiza-config`
 
@@ -150,52 +100,6 @@ It triggers on the lock only. `/rhiza:update` commits the `ref:` bump before the
 - `pins ref vX but .rhiza/template.lock was synced at vY`: run `/rhiza:update` or `rhiza sync` to bring the files in line with the pointer, or put `ref:` back to the synced value.
 - A repo with no `.rhiza/template.lock` has never been synced and passes. Missing, malformed or ref-less files also pass; `check-rhiza-config` reports those.
 
-#### `check-python-version-consistency`
-
-Ensures Python version is consistent between `.python-version` and `pyproject.toml`'s `requires-python`.
-
-**Usage:**
-
-```yaml
-- id: check-python-version-consistency
-```
-
-**Troubleshooting:**
-
-- Keep `.python-version` aligned with `project.requires-python` in `pyproject.toml`.
-- Conda (including Miniforge and Mambaforge), GraalPy and MicroPython pins such as `miniconda3-4.7.12` are skipped, because the version in the name is the distribution's, not Python's. `pypy3.10` and `cpython-3.12.4` are checked.
-- If ranges are used (for example `>=3.11`), ensure the `.python-version` value satisfies that range. Versions compare as PEP 440 defines: `3.11` stands for any 3.11 release and passes when one of them satisfies the whole range, while `3.11.2` is compared exactly. So `3.12.4` does not satisfy `<=3.12` or `==3.12`; write `<3.13` or `==3.12.*` instead.
-
-#### `check-rust-version-consistency`
-
-Ensures the Rust version a project pins agrees with the version it declares it supports. A Rust project states this in up to three places:
-
-- `rust-toolchain.toml` — `[toolchain] channel`, the toolchain rustup installs for the checkout
-- `rust-toolchain` — the legacy form of the same file, either TOML or a bare channel name on one line
-- `Cargo.toml` — `rust-version` under `[package]` and/or `[workspace.package]`, the crate's minimum supported Rust version (MSRV)
-
-The hook enforces three relationships:
-
-1. The two toolchain files pin the same channel (when both are present).
-2. `[package] rust-version` and `[workspace.package] rust-version` declare the same MSRV (when both are present).
-3. The pinned toolchain is **not older** than the declared MSRV — a pin below the MSRV cannot build the crate.
-
-Named channels (`stable`, `beta`, `nightly`, `nightly-2024-01-01`) carry no version number and are accepted without comparison. Trailing zeros are insignificant, so `1.75` and `1.75.0` are the same version. The one exception is a two-part channel checked against the MSRV: rustup resolves `1.72` to its latest patch release, so it satisfies an MSRV of `1.72.1`. A repository with none of these files passes, so the hook is harmless in a polyglot monorepo.
-
-**Triggers on:** Changes to `rust-toolchain`, `rust-toolchain.toml`, or `Cargo.toml`
-
-**Usage:**
-
-```yaml
-- id: check-rust-version-consistency
-```
-
-**Troubleshooting:**
-
-- "the pinned toolchain must be at least the MSRV" means your `rust-toolchain*` channel is older than `rust-version` in `Cargo.toml`; raise the pin or lower the MSRV.
-- If you keep both `rust-toolchain` and `rust-toolchain.toml`, delete one — when both exist rustup uses the bare `rust-toolchain`, so the `.toml` file is silently ignored.
-- The hook only reads the repository-root `Cargo.toml`; MSRVs declared by individual workspace members are not compared.
-
 #### `check-go-version-consistency`
 
 Ensures the Go version a project pins agrees with the version its module requires. A Go project states this in up to three places:
@@ -226,7 +130,7 @@ A leading `go` prefix is stripped before comparison, so `go1.22.5` and `1.22.5` 
 - If `.go-version` and `toolchain` disagree, decide which one is authoritative — CI (`actions/setup-go`) reads the former while local `go build` obeys the latter, so a skew builds different code in the two places.
 - The hook reads only `go.mod`; `go.work` directives in a multi-module workspace are not compared.
 
-### Template-ownership and consistency hooks
+### Template-ownership hooks
 
 #### `check-managed-files`
 
@@ -257,61 +161,6 @@ The check is path-based: `template.lock` records paths, not content hashes. A re
 - To take permanent local ownership of one, add it to `exclude:` in `.rhiza/template.yml`. A directory entry such as `docs/` covers every file under it. That is the durable fix; `--allow` is not.
 - A `rhiza sync` commit legitimately rewrites managed files wholesale. Bypass the hook for it with `SKIP=check-managed-files git commit ...`.
 
-#### `check-test-layout`
-
-Enforces that the test tree mirrors the source tree 1:1, **in both directions**:
-
-- every source module `<src>/…/xyz.py` has a test file `<tests>/…/test_xyz.py` (nested packages are mirrored);
-- every top-level `class A` in a source module has a matching `TestA` class in that test file;
-- every test file traces back to a source module (no orphan test files);
-- every `Test*` class traces back to a source class (no orphan test classes).
-
-The reverse direction is the one that pays for itself: a renamed or retired module leaves its tests behind, and those orphaned tests keep passing against nothing. Test *functions* are unconstrained — the rules bind files and classes only. `__init__.py` and `conftest.py` are ignored on both sides, and `tests/benchmarks/` and `tests/stress/` are exempt by default.
-
-**Triggers on:** any `*.py` file — parity breaks when either side moves
-
-The check reads the whole tree rather than the staged files (`pass_filenames: false`), because the orphan direction cannot be decided from one file.
-
-**Options:**
-
-| Flag | Default | Effect |
-| --- | --- | --- |
-| `--src DIR` | `<repo root>/src` | Source directory |
-| `--tests DIR` | `<repo root>/tests` | Tests directory |
-| `--config FILE` | `<repo root>/pyproject.toml` | File providing `[tool.check_test_layout]` |
-
-**Configuration** lives in `pyproject.toml`, so a project that is not rhiza-managed can still configure it:
-
-```toml
-[tool.check_test_layout]
-# Extend the built-in benchmarks/stress exemptions (top-level dirs under tests/)
-exempt_dirs = ["meta", "integration"]
-# Exempt individual test files, by path relative to the tests root
-exempt_files = ["test_packaging.py"]
-```
-
-A repository that organises tests by *behaviour* rather than by module can opt out entirely — but only on the record:
-
-```toml
-[tool.check_test_layout]
-enforce = false
-reason = "Tests are grouped by behaviour; per-module coverage is enforced by a 100% gate."
-```
-
-`reason` is **required**: `enforce = false` without one exits `1`. An undocumented opt-out is indistinguishable from neglect.
-
-**Usage:**
-
-```yaml
-- id: check-test-layout
-  # args: [--src, scripts, --tests, tests]   # Optional: for a non-src/ layout
-```
-
-**Troubleshooting:**
-
-- A reported orphan is usually right: check whether the source module was renamed or deleted and its test left behind.
-- For a whole subtree that legitimately has no counterpart (repository meta-tests, integration suites), use `exempt_dirs`. For one loose file, use `exempt_files` — `exempt_dirs` cannot express it, since the file's first path component is the file itself.
-
 ### Removed hooks
 
 These hooks shipped up to `v2.1.0`. Later versions don't have them, so remove their ids from your `.pre-commit-config.yaml` when you upgrade; pre-commit stops on an id it can't find.
@@ -320,6 +169,11 @@ These hooks shipped up to `v2.1.0`. Later versions don't have them, so remove th
 | --- | --- |
 | `check-rhiza-task-config` | `rhiza-task` 1.18.0 and later stops with an error on an unknown setting or a table where a plain value belongs. Versions 1.14.0 to 1.17.1 ignored a misspelled setting, so move to 1.18.0 first. |
 | `check-license-metadata` | `make rhiza-test` rejects any `License ::` classifier, through `pytest-rhiza` 0.7.0. Nothing replaces `--require-license`. |
+| `check-rhiza-workflow-names` | Nothing in your repo. The `rhiza_*.yml` workflows come from the template, which names them correctly, and `check-managed-files` refuses edits to them. |
+| `update-readme-help` | Nothing. If your README has the `MAKE_HELP` markers, the block between them is no longer refreshed, so update it by hand or delete it. |
+| `check-python-version-consistency` | `uv lock`, `uv sync` and `uv run` stop with an error when `.python-version` does not satisfy `requires-python`. |
+| `check-rust-version-consistency` | Cargo refuses to build with a toolchain older than `rust-version`. Nothing compares `rust-toolchain` with `rust-toolchain.toml`, or the two `rust-version` entries. |
+| `check-test-layout` | Nothing. Delete the `[tool.check_test_layout]` table from `pyproject.toml` too. |
 
 ## 🛠️ Development
 
@@ -372,7 +226,7 @@ This project enforces **100% line/branch coverage**. The gate runs in CI, but yo
 make test       # Run the suite with coverage (fails under 100%)
 ```
 
-The project test suite **mirrors `src/rhiza_hooks/` 1:1** under `tests/rhiza_hooks/`: each module `src/rhiza_hooks/<module>.py` has a matching `tests/rhiza_hooks/test_<module>.py` (including unit, integration and property-based tests for that module). Repository meta-tests that are not tied to a single package module — the pre-commit manifest, the docs nav, encoding hygiene — live in `tests/meta/`, which `[tool.check_test_layout] exempt_dirs` exempts from the orphan direction. The layout is enforced by this repo's own [`check-test-layout`](#check-test-layout) hook, dogfooded through the `repo: local` block in `.pre-commit-config.yaml` and covered by `tests/rhiza_hooks/test_check_test_layout.py`.
+The project test suite **mirrors `src/rhiza_hooks/` 1:1** under `tests/rhiza_hooks/`: each module `src/rhiza_hooks/<module>.py` has a matching `tests/rhiza_hooks/test_<module>.py` (including unit, integration and property-based tests for that module). Repository meta-tests that are not tied to a single package module — the pre-commit manifest, the docs nav, encoding hygiene — live in `tests/meta/`. No hook enforces this layout, so keep it up by hand when you add, rename or delete a module.
 
 ## 📄 License
 

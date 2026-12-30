@@ -2,25 +2,7 @@
 # These hooks are extracted from rhiza's local hooks for use as an external repository.
 # See: https://github.com/Jebel-Quant/rhiza
 
-##@ Migrated from Rhiza
-
-- id: check-rhiza-workflow-names
-  name: Check and Fix Rhiza workflow names
-  description: Ensures GitHub Actions workflow names have the (RHIZA) prefix in uppercase
-  entry: check-rhiza-workflow-names
-  language: python
-  files: ^\.github/workflows/rhiza_.*\.ya?ml$
-  types: [yaml]
-
-- id: update-readme-help
-  name: Update README with Makefile help output
-  description: Embeds the output of 'make help' into README.md
-  entry: update-readme-help
-  language: python
-  files: ^Makefile$
-  pass_filenames: false
-
-##@ Additional Utility Hooks
+##@ Configuration and version hooks
 
 - id: check-rhiza-config
   name: Check rhiza configuration
@@ -43,22 +25,6 @@
   files: ^\.rhiza/template\.lock$
   pass_filenames: false
 
-- id: check-python-version-consistency
-  name: Check Python version consistency
-  description: Ensures Python version is consistent across .python-version and pyproject.toml
-  entry: check-python-version-consistency
-  language: python
-  files: (^\.python-version$|^pyproject\.toml$)
-  pass_filenames: false
-
-- id: check-rust-version-consistency
-  name: Check Rust version consistency
-  description: Ensures the pinned Rust toolchain agrees with Cargo.toml's rust-version (MSRV)
-  entry: check-rust-version-consistency
-  language: python
-  files: (^rust-toolchain$|^rust-toolchain\.toml$|^Cargo\.toml$)
-  pass_filenames: false
-
 - id: check-go-version-consistency
   name: Check Go version consistency
   description: Ensures .go-version agrees with the go and toolchain directives in go.mod
@@ -67,7 +33,7 @@
   files: (^\.go-version$|^go\.mod$)
   pass_filenames: false
 
-##@ Template-ownership and consistency hooks
+##@ Template-ownership hooks
 
 # No `files:` pattern: any staged file may be a template-owned one, and
 # pass_filenames hands this hook the staged paths to test. pre-commit leaves deleted files
@@ -80,14 +46,3 @@
   language: python
   always_run: true
   require_serial: true
-
-# pass_filenames is false because parity is a property of the whole tree: the orphan
-# direction has to see every test file, not just the staged ones. `files:` still gates
-# *when* it runs, so an unrelated commit does not pay for the walk.
-- id: check-test-layout
-  name: Check tests mirror sources 1:1 (files + Test classes)
-  description: Ensures every source module has a mirrored test module and every class a Test class, in both directions
-  entry: check-test-layout
-  language: python
-  files: \.py$
-  pass_filenames: false

@@ -63,6 +63,12 @@ _WAIVED: dict[str, str] = {
         "the template marks it 'Mother repo only': its allowed words and exclusions live in the "
         "template's own [tool.typos] table, which is not synced to consumers."
     ),
+    "check-rhiza-workflow-names": (
+        "removed from this package after v2.1.0; the template still runs it from an older release."
+    ),
+    "check-python-version-consistency": (
+        "removed from this package after v2.1.0; the template still runs it from an older release."
+    ),
 }
 
 
