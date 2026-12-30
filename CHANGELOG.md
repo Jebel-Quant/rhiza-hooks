@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.0.0] - 2026-12-30
+
+### New Features
+- [**breaking**] Remove check-rhiza-task-config and check-license-metadata, now covered by rhiza-task and pytest-rhiza (#533) (#541)
+- [**breaking**] Remove five hooks that are redundant or unused (#546)
+
+### Maintenance
+- Enforce structure, wheel installs and order-independent config checks (#539) (#540)
+- Bump pytest-rhiza to 0.8.0 (#542)
+- Chore(deps-dev)(deps-dev): bump hypothesis (#543)
+- Chore(deps-dev)(deps-dev): bump types-pyyaml (#544)
+- Use pytest-rhiza 0.9.0 for the repository checks (#545)
+
 ## [2.1.0] - 2026-12-28
 
 ### Upgrade note
