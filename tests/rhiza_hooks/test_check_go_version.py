@@ -294,11 +294,12 @@ def test_go_version_file_agrees_modulo_trailing_zero(tmp_path: Path) -> None:
     assert check_version_consistency(tmp_path) == []
 
 
-@pytest.mark.parametrize("go_mod", ["go 1.22.5\n", "go 1.21\ntoolchain go1.22.5\n"])
-def test_two_part_go_version_file_covers_its_patch_releases(tmp_path: Path, go_mod: str) -> None:
-    """``1.22`` means any 1.22 release, as goenv and setup-go resolve it (#502)."""
+@pytest.mark.parametrize("pinned", ["1.22", "1.22.x"])
+@pytest.mark.parametrize("go_mod", ["go 1.22\n", "go 1.22.5\n", "go 1.21\ntoolchain go1.22.5\n"])
+def test_minor_only_go_version_file_covers_its_patch_releases(tmp_path: Path, go_mod: str, pinned: str) -> None:
+    """``1.22`` means any 1.22 release (#502), and so does setup-go's ``1.22.x`` (#557)."""
     _write(tmp_path, "go.mod", go_mod)
-    _write(tmp_path, ".go-version", "1.22\n")
+    _write(tmp_path, ".go-version", f"{pinned}\n")
     assert check_version_consistency(tmp_path) == []
 
 
@@ -346,6 +347,23 @@ def test_matching_pre_release_is_consistent(tmp_path: Path) -> None:
     _write(tmp_path, "go.mod", "go 1.23\ntoolchain go1.23rc1\n")
     _write(tmp_path, ".go-version", "1.23rc1\n")
     assert check_version_consistency(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("go_mod", "error"),
+    [
+        ("go 1.23\n", ".go-version is 1.22.x, which is below the go.mod go directive 1.23"),
+        (
+            "go 1.21\ntoolchain go1.23.1\n",
+            ".go-version pins 1.22.x, but the go.mod toolchain directive pins 1.23.1",
+        ),
+    ],
+)
+def test_minor_range_disagrees_with_another_minor(tmp_path: Path, go_mod: str, error: str) -> None:
+    """``1.22.x`` covers no release of another minor version (#557)."""
+    _write(tmp_path, "go.mod", go_mod)
+    _write(tmp_path, ".go-version", "1.22.x\n")
+    assert check_version_consistency(tmp_path) == [f"Go version mismatch: {error}"]
 
 
 def test_two_part_go_version_file_disagrees_with_another_minor(tmp_path: Path) -> None:

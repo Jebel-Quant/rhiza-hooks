@@ -17,6 +17,7 @@ version as the ``toolchain`` directive when both are present.
 
 A two-part ``.go-version`` such as ``1.22`` stands for any 1.22 patch release, which is
 how both goenv and ``actions/setup-go`` resolve it, so it agrees with ``1.22.5``.
+``1.22.x``, the range that ``actions/setup-go`` also reads, means the same.
 
 Values that are not dotted-numeric (``toolchain default``, ``toolchain local``)
 carry no version number, so they are accepted without comparison. A leading
@@ -42,7 +43,7 @@ GO_VERSION_FILE = ".go-version"
 _DIRECTIVE = re.compile(r"^(go|toolchain)\s+(\S+)")
 
 # A ``.go-version`` that names a minor version only. ``1.23rc1`` is one exact release.
-_MINOR_ONLY = re.compile(r"\d+\.\d+")
+_MINOR_ONLY = re.compile(r"\d+\.\d+(?:\.x)?")
 
 
 def parse_go_mod(text: str) -> dict[str, str]:
@@ -143,6 +144,8 @@ def _covers(pinned: str | None, version: str | None) -> bool:
     """Whether *pinned* names a minor version only and *version* is one of its releases.
 
     >>> _covers("1.22", "1.22.5"), _covers("1.22", "1.23.0")
+    (True, False)
+    >>> _covers("1.22.x", "1.22.5"), _covers("1.22.x", "1.23.0")
     (True, False)
 
     A full version or a pre-release is one release, so it covers no others:
