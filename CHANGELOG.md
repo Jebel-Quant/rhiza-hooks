@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.0.2] - 2027-01-01
+
+### Bug Fixes
+- Compare Go pre-releases in check-go-version-consistency (#552) (#554)
+- Accept template-host and template-bundles-path in check-rhiza-config (#556) (#558)
+- Treat a 1.22.x .go-version like 1.22 in check-go-version-consistency (#557) (#559)
+
+### Documentation
+- Refresh the pytest-rhiza comment in pyproject.toml (#553) (#555)
+
+### Maintenance
+- Run the opt-in checks of pytest-rhiza 0.12.1 (#560)
+- Cover five guards no unit test needed (#561) (#562)
+
 ## [3.0.1] - 2027-01-01
 
 ### New Features
