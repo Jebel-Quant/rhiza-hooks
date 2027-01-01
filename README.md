@@ -61,6 +61,12 @@ Validates the `.rhiza/template.yml` configuration file to ensure:
 - The `templates` and `profiles` lists (if present) are not empty; each is checked when both are set
 - Every entry in `include`, `exclude`, `templates` and `profiles` is a non-empty string
 - The `ref` (or `template-branch`) and, if present, the `language` key are non-empty strings; spaces alone count as empty
+- The `secrets` mapping (if present) holds only valid GitHub secret names
+
+`secrets` maps the template's secret names to your own, for example
+`RHIZA_SETUP_CREDENTIALS: MOSEK_LICENSE`, and the sync writes yours into the workflows. It
+holds names, never values. Whether the template reads a secret of that name is checked by
+the sync, since this hook doesn't know the template.
 
 `language` names the project's rhiza language layer — `python`, `rust` or `go` — and an
 absent key means Python, which is why only non-Python pointers carry it. The value is

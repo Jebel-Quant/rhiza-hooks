@@ -25,7 +25,7 @@ def test_valid_keys_is_union_of_required_and_optional() -> None:
     """VALID_KEYS is exactly the union of the required and optional key sets."""
     assert VALID_KEYS == REQUIRED_KEYS | OPTIONAL_KEYS
     assert {"template-repository", "template-branch"} == REQUIRED_KEYS
-    assert {"include", "exclude", "templates", "language"} == OPTIONAL_KEYS
+    assert {"include", "exclude", "templates", "language", "secrets"} == OPTIONAL_KEYS
 
 
 def test_language_is_optional_not_an_alias() -> None:

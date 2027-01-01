@@ -293,6 +293,33 @@ def test_an_unrecognised_language_spelling_is_accepted(temp_config):
     assert validate_rhiza_config(config) == []
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("{RHIZA_SETUP_CREDENTIALS: MOSEK_LICENSE, GH_PAT: my_token}", []),
+        ("null", []),
+        ("[MOSEK_LICENSE]", ["secrets must map the template's secret names to your own"]),
+        ("{A: B-C}", ["secrets holds an invalid secret name: 'B-C'"]),
+        ("{A: 1}", ["secrets holds an invalid secret name: 1"]),
+        ("{1A: github_token}", ["1A", "github_token"]),
+        ('{A: "B }} ${{ secrets.C"}', ["secrets holds an invalid secret name: 'B }} ${{ secrets.C'"]),
+        ('{A: "B\\n"}', ["secrets holds an invalid secret name: 'B\\n'"]),
+    ],
+)
+def test_secrets_hold_only_secret_names(temp_config, value, expected):
+    """The sync writes these names into workflow files, so nothing else may pass (rhiza#2112)."""
+    config = temp_config(f"""
+        repository: owner/repo
+        ref: main
+        profiles:
+          - github-project
+        secrets: {value}
+    """)
+    errors = validate_rhiza_config(config)
+    assert len(errors) == len(expected)
+    assert all(text in error for text, error in zip(expected, errors, strict=True))
+
+
 def test_unknown_key(temp_config):
     """Test that unknown keys are reported with the exact message."""
     config = temp_config("""

@@ -19,6 +19,9 @@ _URL = re.compile(r"\S+://\S+")
 _LOCAL_PATH = re.compile(r"\.{0,2}[/\\]|[A-Za-z]:")
 _FORGE_NAME = re.compile(r"[^\s/]+(/[^\s/]+)+")
 
+# What GitHub accepts as the name of a secret; it keeps names starting with GITHUB_ for itself.
+_SECRET_NAME = re.compile(r"(?!GITHUB_)[A-Z_][A-Z0-9_]*", re.IGNORECASE | re.ASCII)
+
 
 def _load_config(filepath: Path) -> dict[str, Any] | list[str]:
     """Load configuration from YAML file.
@@ -204,6 +207,33 @@ def _validate_list_entries(config: dict[str, Any]) -> list[str]:
     ]
 
 
+def _validate_secrets(value: Any) -> list[str]:
+    """Report every name in the ``secrets`` mapping that can't be the name of a secret.
+
+    The sync writes these names into workflow files. Whether the template reads a secret
+    called that is for the sync to say, since this hook doesn't know the template.
+
+    >>> _validate_secrets({"RHIZA_SETUP_CREDENTIALS": "MOSEK_LICENSE"})
+    []
+    >>> _validate_secrets({"RHIZA_SETUP_CREDENTIALS": "MOSEK-LICENSE"})
+    ["secrets holds an invalid secret name: 'MOSEK-LICENSE'"]
+    >>> _validate_secrets({"GITHUB_TOKEN": "MINE"})
+    ["secrets holds an invalid secret name: 'GITHUB_TOKEN'"]
+    >>> _validate_secrets(["MOSEK_LICENSE"])
+    ["secrets must map the template's secret names to your own"]
+    """
+    if value is None:
+        return []
+    if not isinstance(value, dict):
+        return ["secrets must map the template's secret names to your own"]
+    return [
+        f"secrets holds an invalid secret name: {name!r}"
+        for pair in value.items()
+        for name in pair
+        if not isinstance(name, str) or not _SECRET_NAME.fullmatch(name)
+    ]
+
+
 def validate_rhiza_config(filepath: Path) -> list[str]:
     """Validate a rhiza configuration file.
 
@@ -223,6 +253,7 @@ def validate_rhiza_config(filepath: Path) -> list[str]:
     errors.extend(_validate_unknown_keys(raw_config))
     errors.extend(_validate_alias_conflicts(raw_config))
     errors.extend(_validate_list_entries(raw_config))
+    errors.extend(_validate_secrets(raw_config.get("secrets")))
 
     # Presence does not depend on the spelling, so check it with aliases resolved
     config = normalize_config(raw_config)
