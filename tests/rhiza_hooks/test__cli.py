@@ -29,8 +29,8 @@ def test_report_errors_accepts_a_generator() -> None:
 
 
 def test_parse_ignored_filenames_accepts_filenames() -> None:
-    """The filenames pre-commit passes are accepted."""
-    parse_ignored_filenames("Check something", ["a.py", "b.py"])
+    """The filenames pre-commit passes are accepted, and nothing is handed back to check."""
+    assert parse_ignored_filenames("Check something", ["a.py", "b.py"]) is None
 
 
 def test_parse_ignored_filenames_rejects_unknown_options() -> None:

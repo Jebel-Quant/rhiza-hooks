@@ -175,7 +175,7 @@ typechecker = "both"
 # `.`, pytest_rhiza as a git ref) and each still differs from them. Re-check
 # after a sync moves the pin: run `uvx rhiza-task@<pin> print <setting>` from a directory
 # with no pyproject.toml to see the bare default.
-pytest-rhiza = "pytest-rhiza==0.9.0"
+pytest-rhiza = "pytest-rhiza==0.12.1"
 
 # The old root Makefile carried
 # `MKDOCS_EXTRA_PACKAGES = --with 'mkdocstrings[python]' --with .`.
@@ -195,6 +195,26 @@ mkdocs-extra-packages = ["mkdocstrings[python]", "."]
 #       language layer for the inference to get wrong.
 #   uv-sync-args       -- `--all-extras --all-groups` is both the CLI default and what the
 #       retired python.mk used, which is why the `types` group needs nothing to be selected.
+
+# Settings of the pytest-rhiza checks themselves, read by the opt-in ones that
+# tests/meta/test_pytest_rhiza_opt_in.py runs.
+[tool.pytest-rhiza]
+# Each of these skips only when something outside the repo is missing. An entry that nothing
+# needs any more fails the check, so the list cannot go stale.
+tests-may-skip = [
+    # The template's server is unreachable or keeps answering 429 or 5xx.
+    "tests/meta/_template_fetch.py::fetch",
+    # uv cannot reach the package index; RHIZA_REQUIRE_E2E=1 makes it a failure.
+    "tests/meta/_uv.py::run_uv",
+    # pre-commit is missing or cannot build its environment; missing tooling fails in CI.
+    "tests/meta/test_pre_commit_manifest.py::_skip_or_fail",
+    # The tag the README pins is not in the checkout, as in every release pull request.
+    "tests/meta/test_readme_pinned_rev_parity.py::test_every_documented_hook_exists_at_the_pinned_rev",
+    # A clone without tags.
+    "tests/meta/test_readme_pinned_rev_parity.py::test_quick_start_does_not_pin_a_stale_rev",
+    # No git on PATH.
+    "tests/rhiza_hooks/test_check_managed_files.py::git_repo",
+]
 
 # Version bumping. This block must live here: bump-my-version only searches
 # .bumpversion.toml, pyproject.toml, setup.cfg and .bumpversion.cfg. Without a
