@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.0.1] - 2027-01-01
+
+### New Features
+- *(check-rhiza-config)* Accept a mapping of secret names (#550)
+
+### Maintenance
+- Update rhiza to v1.18.1 (#548)
+- Stop importing private names across modules (#549)
+
 ## [3.0.0] - 2026-12-30
 
 ### New Features
