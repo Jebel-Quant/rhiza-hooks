@@ -63,7 +63,7 @@ prose ("left this list at v1.4.0") never trip it; the test also requires each pi
 value to appear somewhere in the prose, so updating the comment alone is not enough.
 This snapshot went stale after six syncs in a row before the test existed (#433).
 
-<!-- rhiza-current: ref=v1.18.1 rhiza-task=1.21.0 pytest-rhiza=0.9.0 -->
+<!-- rhiza-current: ref=v1.18.1 rhiza-task=1.21.0 pytest-rhiza=0.12.1 -->
 
 The authoritative, machine-generated list is the `files:` block of
 [`.rhiza/template.lock`](.rhiza/template.lock), refreshed on every sync. Current
@@ -352,11 +352,15 @@ authoritative in a way this list cannot be.
   fly, which is also why there is no `.rhiza/tests` carve-out for deptry — there is no
   longer a folder for deptry to resolve against the manifest.
 - **The version is pinned by you, in `[tool.rhiza-task]`.** The `pytest-rhiza` key in
-  `pyproject.toml` sets `pytest-rhiza==0.9.0`. That is not merely newer than the CLI's
+  `pyproject.toml` sets `pytest-rhiza==0.12.1`. That is not merely newer than the CLI's
   own default — at least 0.6.0 is *required* by this repo's dynamic `[project].version`
   (#391): 0.6.0 is the first release whose `test_pyproject` skips the assertions that read a written
   version, and under the older pin three of them fail outright. Change it there — that
   table is the only override layer this repo has, there being no `.rhiza/.env`.
+- **The opt-in checks run in `make test`, not in `make rhiza-test`.** rhiza-task selects only
+  the five modules above. `tests/meta/test_pytest_rhiza_opt_in.py` runs `test_code_size`,
+  `test_docs`, `test_imports` and `test_test_suite` at the same pin. A new test that can skip
+  has to be listed with its reason under `tests-may-skip` in `[tool.pytest-rhiza]`.
 - **A leftover `.rhiza/tests/` directory is inert but noisy.** `rhiza-test` checks for it
   and prints a WARN telling you to `git rm -r .rhiza/tests`; nothing runs whatever is in
   there. A local checkout that predates the v1.3.4 sync keeps the directory alive through
