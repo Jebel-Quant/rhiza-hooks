@@ -30,7 +30,10 @@ REQUIRED_KEYS = {"template-repository", "template-branch"}
 # a hard-coded {python, rust, go} would make adding a fourth language layer upstream
 # break every repo still on an older pin — the same failure this key already caused
 # once. The value is type-checked in check_rhiza_config instead.
-OPTIONAL_KEYS = {"include", "exclude", "templates", "language"}
+#
+# `secrets` maps the template's secret names to the project's own; the sync writes the
+# latter into the workflows (jebel-quant/rhiza#2112).
+OPTIONAL_KEYS = {"include", "exclude", "templates", "language", "secrets"}
 VALID_KEYS = REQUIRED_KEYS | OPTIONAL_KEYS
 # Alternative (alias) key names mapped to their canonical spellings.
 KEY_ALIASES = {

@@ -293,6 +293,53 @@ def test_an_unrecognised_language_spelling_is_accepted(temp_config):
     assert validate_rhiza_config(config) == []
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("{RHIZA_SETUP_CREDENTIALS: MOSEK_LICENSE, GH_PAT: my_token}", []),
+        ("null", []),
+        ("[MOSEK_LICENSE]", ["secrets must map the template's secret names to your own"]),
+        ("{A: B-C}", ["secrets entry 1: your name is not a valid GitHub secret name"]),
+        ("{A: B, C: 1}", ["secrets entry 2: your name is not a valid GitHub secret name"]),
+        (
+            "{1A: github_token}",
+            [
+                "secrets entry 1: the template's name is not a valid GitHub secret name",
+                "secrets entry 1: your name is not a valid GitHub secret name",
+            ],
+        ),
+        ('{A: "B }} ${{ secrets.C"}', ["secrets entry 1: your name is not a valid GitHub secret name"]),
+        ('{A: "B\\n"}', ["secrets entry 1: your name is not a valid GitHub secret name"]),
+    ],
+)
+def test_secrets_hold_only_secret_names(temp_config, value, expected):
+    """The sync writes these names into workflow files, so nothing else may pass (rhiza#2112)."""
+    config = temp_config(f"""
+        repository: owner/repo
+        ref: main
+        profiles:
+          - github-project
+        secrets: {value}
+    """)
+    assert validate_rhiza_config(config) == expected
+
+
+@pytest.mark.parametrize("mapping", ["{GH_PAT: hunter2-value}", "{hunter2-value: GH_PAT}"])
+def test_a_secret_pasted_as_a_name_is_not_printed(temp_config, capsys, mapping):
+    """A value pasted where a name belongs must not reach the CI log."""
+    config = temp_config(f"""
+        repository: owner/repo
+        ref: main
+        profiles:
+          - github-project
+        secrets: {mapping}
+    """)
+    assert main([str(config)]) == 1
+    captured = capsys.readouterr()
+    assert "secrets entry 1" in captured.err
+    assert "hunter2" not in captured.out + captured.err
+
+
 def test_unknown_key(temp_config):
     """Test that unknown keys are reported with the exact message."""
     config = temp_config("""
