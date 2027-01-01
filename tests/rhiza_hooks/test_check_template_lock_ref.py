@@ -112,9 +112,17 @@ def test_missing_ref_passes(tmp_path: Path, config: str, lock: str) -> None:
     assert ctl.check_template_lock_ref(_write(tmp_path, config=config, lock=lock)) == []
 
 
-def test_missing_repository_skips_only_that_comparison(tmp_path: Path) -> None:
-    """A lock without ``repo:`` still has its ref compared."""
-    _write(tmp_path, config=_CONFIG.replace("v1.15.0", "v1.16.0"), lock="ref: v1.15.0\n")
+@pytest.mark.parametrize(
+    ("config", "lock"),
+    [
+        (_CONFIG.replace("v1.15.0", "v1.16.0"), "ref: v1.15.0\n"),
+        ("ref: v1.16.0\n", _LOCK),
+    ],
+    ids=["lock-without-repo", "config-without-repository"],
+)
+def test_missing_repository_skips_only_that_comparison(tmp_path: Path, config: str, lock: str) -> None:
+    """A file that names no repository still has its ref compared."""
+    _write(tmp_path, config=config, lock=lock)
     errors = ctl.check_template_lock_ref(tmp_path)
     assert len(errors) == 1
     assert "pins ref v1.16.0" in errors[0]

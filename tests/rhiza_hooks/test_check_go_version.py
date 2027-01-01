@@ -405,6 +405,14 @@ def test_go_mod_without_go_directive_is_fine(tmp_path: Path) -> None:
     assert check_version_consistency(tmp_path) == []
 
 
+@pytest.mark.parametrize("go_mod", ["module example.com/demo\n", "go next\n"])
+def test_minor_only_go_version_file_needs_a_go_directive_to_compare(tmp_path: Path, go_mod: str) -> None:
+    """A go.mod whose ``go`` directive is missing or no version gives the pin nothing to disagree with."""
+    _write(tmp_path, "go.mod", go_mod)
+    _write(tmp_path, ".go-version", "1.22\n")
+    assert check_version_consistency(tmp_path) == []
+
+
 def test_no_go_files_is_consistent(tmp_path: Path) -> None:
     """A repository with no Go files at all passes (this hook is opt-in per repo)."""
     assert check_version_consistency(tmp_path) == []

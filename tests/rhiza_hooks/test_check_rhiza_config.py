@@ -66,6 +66,19 @@ def test_valid_config_with_exclude(temp_config):
     assert errors == []
 
 
+@pytest.mark.parametrize("value", ["[]", "null"])
+def test_exclude_may_be_empty(temp_config, value):
+    """Excluding nothing is valid, unlike an empty list of what to sync."""
+    config = temp_config(f"""
+        template-repository: owner/repo
+        template-branch: main
+        include:
+          - .github
+        exclude: {value}
+    """)
+    assert validate_rhiza_config(config) == []
+
+
 def test_valid_config_without_include(temp_config):
     """Test that a valid config without include but with templates passes validation."""
     config = temp_config("""
@@ -358,6 +371,8 @@ def test_an_unrecognised_language_spelling_is_accepted(temp_config):
         ),
         ('{A: "B }} ${{ secrets.C"}', ["secrets entry 1: your name is not a valid GitHub secret name"]),
         ('{A: "B\\n"}', ["secrets entry 1: your name is not a valid GitHub secret name"]),
+        # U+017F, which matches S when case is ignored beyond ASCII.
+        ('{A: "MO\\u017FEK"}', ["secrets entry 1: your name is not a valid GitHub secret name"]),
     ],
 )
 def test_secrets_hold_only_secret_names(temp_config, value, expected):
