@@ -312,6 +312,42 @@ def test_other_go_version_files_do_not_cover_a_later_patch(tmp_path: Path, pinne
     ]
 
 
+@pytest.mark.parametrize(
+    ("pinned", "go_mod", "error"),
+    [
+        ("1.23rc1", "go 1.23.0\n", ".go-version is 1.23rc1, which is below the go.mod go directive 1.23.0"),
+        (
+            "1.23rc1",
+            "go 1.22\ntoolchain go1.23.0\n",
+            ".go-version pins 1.23rc1, but the go.mod toolchain directive pins 1.23.0",
+        ),
+        (
+            "1.23rc1",
+            "go 1.22\ntoolchain go1.23rc2\n",
+            ".go-version pins 1.23rc1, but the go.mod toolchain directive pins 1.23rc2",
+        ),
+        (
+            None,
+            "go 1.23.0\ntoolchain go1.23rc1\n",
+            "go.mod toolchain is 1.23rc1, which is below the go.mod go directive 1.23.0",
+        ),
+    ],
+)
+def test_pre_release_mismatch_is_reported(tmp_path: Path, pinned: str | None, go_mod: str, error: str) -> None:
+    """A pre-release is neither its release nor another pre-release (#552)."""
+    _write(tmp_path, "go.mod", go_mod)
+    if pinned is not None:
+        _write(tmp_path, ".go-version", f"{pinned}\n")
+    assert check_version_consistency(tmp_path) == [f"Go version mismatch: {error}"]
+
+
+def test_matching_pre_release_is_consistent(tmp_path: Path) -> None:
+    """The same pre-release agrees with itself and satisfies its language version (#552)."""
+    _write(tmp_path, "go.mod", "go 1.23\ntoolchain go1.23rc1\n")
+    _write(tmp_path, ".go-version", "1.23rc1\n")
+    assert check_version_consistency(tmp_path) == []
+
+
 def test_two_part_go_version_file_disagrees_with_another_minor(tmp_path: Path) -> None:
     """A two-part pin still has to name the toolchain directive's minor version (#502)."""
     _write(tmp_path, "go.mod", "go 1.21\ntoolchain go1.22.5\n")

@@ -6,11 +6,21 @@ dotted-numeric version handling used by the Go hook.
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from rhiza_hooks._version import check_at_least, normalize, padded, parse_version, same_version, version_at_least
+from rhiza_hooks._version import (
+    check_at_least,
+    normalize,
+    padded,
+    parse_stage,
+    parse_version,
+    same_version,
+    version_at_least,
+)
 
 # ---------------------------------------------------------------------------
 # Unit tests: parse_version
@@ -47,6 +57,32 @@ def test_parse_version_rejects_non_numeric(text: str) -> None:
 def test_parse_version_ignores_trailing_dot() -> None:
     """A trailing dot is not part of the numeric run (pins the regex's grouping)."""
     assert parse_version("1.22.") == (1, 22)
+
+
+# ---------------------------------------------------------------------------
+# Unit tests: parse_stage
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("1.23rc1", ("rc", 1)),
+        (" 1.23rc12\n", ("rc", 12)),
+        ("1.18beta2", ("beta", 2)),
+        ("1.23.0-rc.1", ("rc", 1)),
+        ("1.23", ("release", 0)),
+        ("1.23.4-custom", ("release", 0)),
+        ("default", ("release", 0)),
+    ],
+)
+def test_parse_stage(text: str, expected: tuple[str, int]) -> None:
+    """A pre-release gives its kind and number; any other suffix is not a pre-release."""
+    assert parse_stage(text) == expected
+
+
+def test_stages_sort_up_to_the_release() -> None:
+    """Pre-releases sort by kind, then by number as a number, and the release comes last."""
+    versions = ["1.23beta1", "1.23beta2", "1.23rc1", "1.23rc2", "1.23rc10", "1.23.0"]
+    assert all(parse_stage(lower) < parse_stage(higher) for lower, higher in pairwise(versions))
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +130,10 @@ def test_version_at_least(version: tuple[int, ...], minimum: tuple[int, ...], ex
         ("1.22.0.0", "1.22", True),
         ("1.22", "1.22.1", False),
         ("1.9", "1.10", False),
+        ("1.23rc1", "1.23rc1", True),
+        ("1.23rc1", "1.23.0-rc.1", True),
+        ("1.23rc1", "1.23rc2", False),
+        ("1.23rc1", "1.23.0", False),
         ("stable", "stable", True),
         ("stable", "beta", False),
         ("1.75", "stable", False),
@@ -187,6 +227,25 @@ def test_check_at_least_equal_is_satisfied() -> None:
 def test_check_at_least_violated() -> None:
     """An error names both sides and their labels."""
     assert check_at_least("a", "1.21", "b", "1.22") == ["Go version mismatch: a is 1.21, which is below b 1.22"]
+
+
+@pytest.mark.parametrize(
+    ("source", "minimum", "below"),
+    [
+        ("1.23rc1", "1.23.0", True),
+        ("1.23rc1", "1.23rc2", True),
+        ("1.23rc2", "1.23rc1", False),
+        ("1.23.0", "1.23rc1", False),
+        ("1.23.1", "1.23rc1", False),
+        ("1.24rc1", "1.23.5", False),
+        # The language version: Go orders 1.23 before 1.23rc1.
+        ("1.23rc1", "1.23", False),
+        ("1.22rc1", "1.23", True),
+    ],
+)
+def test_check_at_least_orders_pre_releases(source: str, minimum: str, below: bool) -> None:
+    """A pre-release is below its release and above the language version (#552)."""
+    assert bool(check_at_least("a", source, "b", minimum)) is below
 
 
 def test_check_at_least_unparseable_source_is_ignored() -> None:
