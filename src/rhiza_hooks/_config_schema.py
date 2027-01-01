@@ -33,7 +33,19 @@ REQUIRED_KEYS = {"template-repository", "template-branch"}
 #
 # `secrets` maps the template's secret names to the project's own; the sync writes the
 # latter into the workflows (jebel-quant/rhiza#2112).
-OPTIONAL_KEYS = {"include", "exclude", "templates", "language", "secrets"}
+#
+# `template-host` says which forge the template is cloned from, and `template-bundles-path`
+# where the template keeps its bundle definitions. The sync reads both (#556). The host is
+# not enumerated either, for the reason given for `language`.
+OPTIONAL_KEYS = {
+    "include",
+    "exclude",
+    "templates",
+    "language",
+    "secrets",
+    "template-host",
+    "template-bundles-path",
+}
 VALID_KEYS = REQUIRED_KEYS | OPTIONAL_KEYS
 # Alternative (alias) key names mapped to their canonical spellings.
 KEY_ALIASES = {

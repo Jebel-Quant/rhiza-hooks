@@ -172,6 +172,8 @@ _FIELD_RULES: tuple[FieldRule, ...] = (
     # This catches `language: [go]` and an empty value; it does not police the spelling,
     # because this package is pinned and upstream may add a layer at any time.
     FieldRule("language", (str,), "must be a string", "cannot be empty"),
+    FieldRule("template-host", (str,), "must be a string", "cannot be empty"),
+    FieldRule("template-bundles-path", (str,), "must be a string", "cannot be empty"),
 )
 
 # Every key holding a list, as written in the file.

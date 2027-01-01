@@ -281,6 +281,54 @@ def test_language_is_type_checked_but_not_enumerated(temp_config, value, expecte
     assert validate_rhiza_config(config) == [expected]
 
 
+def test_the_pointer_rhiza_init_writes_for_a_gitlab_template_is_valid(temp_config):
+    """A pointer to a template on GitLab validates, as does a custom bundles path (#556)."""
+    config = temp_config("""
+        repository: "group/rhiza"
+        ref: "v1.18.1"
+        template-host: gitlab
+        template-bundles-path: config/bundles.yml
+
+        profiles:
+          - gitlab-project
+    """)
+    assert validate_rhiza_config(config) == []
+
+
+@pytest.mark.parametrize("key", ["template-host", "template-bundles-path"])
+@pytest.mark.parametrize(
+    ("value", "problem"),
+    [
+        ("[gitlab]", "must be a string"),
+        ("null", "must be a string"),
+        ('""', "cannot be empty"),
+        ('"  "', "cannot be empty"),
+    ],
+)
+def test_malformed_template_location_is_reported(temp_config, key, value, problem):
+    """Both keys that say where the template is must be non-empty strings (#556)."""
+    config = temp_config(f"""
+        repository: owner/repo
+        ref: main
+        profiles:
+          - core
+        {key}: {value}
+    """)
+    assert validate_rhiza_config(config) == [f"{key} {problem}"]
+
+
+def test_an_unrecognised_template_host_is_accepted(temp_config):
+    """The host is not enumerated, so supporting another forge needs no hooks release (#556)."""
+    config = temp_config("""
+        repository: owner/repo
+        ref: main
+        profiles:
+          - core
+        template-host: codeberg
+    """)
+    assert validate_rhiza_config(config) == []
+
+
 def test_an_unrecognised_language_spelling_is_accepted(temp_config):
     """The other half of the pin argument: a future layer must not need a hooks release."""
     config = temp_config("""

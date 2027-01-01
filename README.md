@@ -60,7 +60,7 @@ Validates the `.rhiza/template.yml` configuration file to ensure:
 - The `include` list (if present) is not empty
 - The `templates` and `profiles` lists (if present) are not empty; each is checked when both are set
 - Every entry in `include`, `exclude`, `templates` and `profiles` is a non-empty string
-- The `ref` (or `template-branch`) and, if present, the `language` key are non-empty strings; spaces alone count as empty
+- The `ref` (or `template-branch`) and, if present, the `language`, `template-host` and `template-bundles-path` keys are non-empty strings; spaces alone count as empty
 - The `secrets` mapping (if present) holds only valid GitHub secret names
 
 `secrets` maps the template's secret names to your own, for example
@@ -73,6 +73,11 @@ absent key means Python, which is why only non-Python pointers carry it. The val
 type-checked but deliberately not validated against a fixed list of languages: this
 package is version-pinned by the projects that use it, so enumerating the known languages
 here would break every repo on an older pin as soon as rhiza gained another layer.
+
+`template-host` names the forge the template is cloned from, `github` (the default) or
+`gitlab`. Like `language`, it is not validated against a fixed list. `template-bundles-path`
+is where the template repository keeps its bundle definitions, by default
+`.rhiza/template-bundles.yml`.
 
 **Usage:**
 
