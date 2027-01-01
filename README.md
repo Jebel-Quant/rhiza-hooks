@@ -19,7 +19,7 @@ Add to your `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/Jebel-Quant/rhiza-hooks
-    rev: v3.0.1  # Use the latest release
+    rev: v3.0.2  # Use the latest release
     hooks:
       # Configuration and version hooks
       - id: check-rhiza-config
