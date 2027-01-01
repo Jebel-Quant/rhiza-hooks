@@ -156,9 +156,9 @@ typechecker = "both"
 # section describes, still provisioned on the fly, so there is nothing to add to
 # [dependency-groups]. The CLI's own default was once v0.2.0, behind this pin, so leaving
 # the key unset would have *downgraded* the checks -- the drift the pin exists to prevent.
-# The CLI at the Makefile's pin defaults to v0.7.2 as a git ref, so today the key both moves
-# the checks ahead to 0.8.0 and makes the git-ref-to-wheel swap below; keep it so a CLI
-# default lagging this repo's floor can never downgrade the checks again.
+# The CLI's default moves with the Makefile's pin and may be level with this key, which then
+# only makes the git-ref-to-wheel swap below. Keep it anyway, so a CLI default lagging this
+# repo's floor can never downgrade the checks again.
 #
 # At least 0.6.0 is required by this repo's dynamic [project].version, not merely
 # available: 0.6.0 is the first release whose test_pyproject accepts a version derived
@@ -172,7 +172,7 @@ typechecker = "both"
 #
 # All four overrides in this table were re-checked against the CLI defaults at the
 # Makefile's pin (coverage_fail_under 90, typechecker "ty", mkdocs_extra_packages without
-# `.`, pytest_rhiza at the v0.7.2 git ref) and each still differs from them. Re-check
+# `.`, pytest_rhiza as a git ref) and each still differs from them. Re-check
 # after a sync moves the pin: run `uvx rhiza-task@<pin> print <setting>` from a directory
 # with no pyproject.toml to see the bare default.
 pytest-rhiza = "pytest-rhiza==0.9.0"
